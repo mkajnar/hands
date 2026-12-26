@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -20 1048 440" role="img" font-family="Archivo, Helvetica, Arial, sans-serif">
+<title>An agent sends commands to two tools. hands controls a separate virtual screen, hands-desktop the real desktop after the user consents. Screenshots come back.</title>
+<defs><marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#111"/></marker></defs>
+<rect x="-24" y="-20" width="1048" height="440" fill="#fff"/>
+<g fill="none" stroke="#111" stroke-width="3">
+<path d="M190 170H215V95H262" marker-end="url(#s)"/><path d="M190 230H215V305H262" marker-end="url(#s)"/>
+<path d="M452 95H662" marker-end="url(#s)"/><path d="M452 305H515" marker-end="url(#s)"/><path d="M607 305H662" marker-end="url(#s)"/>
+<rect x="670" y="20" width="300" height="150" stroke-dasharray="9 7"/><rect x="670" y="230" width="300" height="140"/><path d="M790 370V392M850 370V392M760 392H880"/></g>
+<rect x="0" y="140" width="190" height="120" fill="#111"/>
+<text x="95" y="195" text-anchor="middle" font-size="26" font-weight="800" fill="#fff">Agent</text><text x="95" y="222" text-anchor="middle" font-size="16" fill="#fff">decides what to do</text>
+<g fill="#ececec"><rect x="270" y="55" width="182" height="80"/><rect x="270" y="265" width="182" height="80"/><rect x="690" y="66" width="150" height="86"/><rect x="800" y="56" width="150" height="80" stroke="#fff" stroke-width="3"/><rect x="690" y="276" width="160" height="76"/><rect x="800" y="266" width="150" height="76" stroke="#fff" stroke-width="3"/></g>
+<g fill="#111"><text x="361" y="103" text-anchor="middle" font-size="24" font-weight="800">hands</text><text x="361" y="313" text-anchor="middle" font-size="22" font-weight="800">hands-desktop</text>
+<text x="557" y="82" text-anchor="middle" font-size="16">mouse, keyboard</text><text x="557" y="120" text-anchor="middle" font-size="16">back: picture, names</text>
+<text x="690" y="48" font-size="17" font-weight="700">Virtual screen</text><text x="690" y="258" font-size="17" font-weight="700">Real desktop</text></g>
+<circle cx="561" cy="305" r="43" fill="#e4002b"/><text x="561" y="310" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">consent</text>
+<text x="561" y="375" text-anchor="middle" font-size="16" fill="#e4002b">given by the user</text>
+<path d="M885 90l0 30 8 -7 6 13 6 -3 -6 -12 10 -1z" fill="#e4002b"/><path d="M885 294l0 30 8 -7 6 13 6 -3 -6 -12 10 -1z" fill="#e4002b"/>
+</svg>

@@ -1,0 +1,101 @@
+# Hands
+
+Eyes, a mouse and a keyboard for AI agents on Ubuntu. Hands controls any application from the command line, with no cloud service and no extra account.
+
+![An agent uses hands on a virtual screen and hands-desktop on the real desktop after the user consents](docs/overview.svg)
+
+| Command | Where it works | What it is for |
+|---|---|---|
+| `hands` | a separate virtual screen | background work that never disturbs the user |
+| `hands-desktop` | the real GNOME desktop, with the user's consent | work in windows the user already has open |
+
+Each command is a single Python file. Neither contains a model or makes decisions: the agent looks at a screenshot, decides, and sends the next command.
+
+> **Status: working prototype.** It has been tried on one computer only. There, all 17 tests of `hands` and all 17 checks of `hands-desktop` pass. Read [Security](#security) before you connect it to a real desktop.
+
+## Install
+
+Hands is developed on Ubuntu 26.04 with GNOME on Wayland.
+
+```sh
+sudo apt install xvfb xauth python3-gi python3-pil gir1.2-atspi-2.0 gir1.2-gstreamer-1.0 \
+    gir1.2-gst-plugins-base-1.0 gstreamer1.0-pipewire gstreamer1.0-plugins-base
+./install.sh
+```
+
+To uninstall, delete `~/.local/bin/hands`, `~/.local/bin/hands-desktop` and `~/.local/state/hands`.
+
+## Use the virtual screen
+
+```sh
+hands start
+hands run gnome-calculator
+hands type "17*23" --enter
+hands find 391
+hands look /tmp/screenshot.png
+hands stop
+```
+
+| Command | Meaning |
+|---|---|
+| `run COMMAND [ARG...]` | launch an application |
+| `look [FILE]` | save a screenshot |
+| `find [TEXT] [--all]` | list elements by name |
+| `click NAME` or `click X Y` | click; `--double`, `--right`, `--role ROLE` |
+| `scroll DIRECTION [N] [--at PLACE]` | turn the mouse wheel |
+| `hover PLACE`, `drag FROM TO` | move the pointer, drag |
+| `type TEXT [--enter]`, `key ctrl+s ...` | type text, press shortcuts |
+| `start`, `status`, `stop` | manage the screen |
+
+`PLACE` is an element name or `x,y`. Set `HANDS_SESSION=name` to run several screens side by side.
+
+## Use the real desktop
+
+```sh
+hands-desktop start
+hands-desktop look /tmp/desktop.png
+hands-desktop click 640 400
+hands-desktop type "Hello"
+hands-desktop stop
+```
+
+On the first start GNOME asks for consent. The other commands match `hands`, except that places are always coordinates in the screenshot and there is no `run` or `find`. `look --crop X,Y,W,H` saves a detail in full resolution.
+
+## Security
+
+- **Consent is saved.** GNOME returns a token stored in `~/.local/state/hands/desktop.token` (mode 0600), and the next start connects without a dialog. Any program running under the same account can use the token or the daemon's socket. Delete the token to withdraw consent.
+- **Screenshots can leak.** Hands sends nothing anywhere. But if a cloud model reads the screenshot, everything on the screen goes to its provider.
+- **Passwords belong to the user.** While GNOME shows a password dialog, `hands-desktop` refuses mouse and keyboard commands. It does not recognise password fields on web pages or in ordinary applications.
+- **A click can miss.** The tool does not know what is under the pointer. If a window moves after the screenshot, the click lands elsewhere. Have the agent confirm irreversible steps first.
+- **The virtual screen is not a sandbox.** Applications on it see your files and network.
+
+The details and limits are in [docs/DESIGN.md](docs/DESIGN.md#security).
+
+## Test
+
+```sh
+tests/run.py            # 12 tests in Chrome, 5 in Blender, all on virtual screens
+tests/run.py Chrome     # only some of them
+```
+
+The Chrome tests need `google-chrome`. The Blender tests are skipped if Blender is not installed.
+
+The check of the real desktop covers the screen for about 20 seconds and opens a password dialog on purpose. Do not move the mouse and **do not enter the password**; the dialog closes by itself.
+
+```sh
+bin/hands-desktop start
+tests/check_desktop.py
+bin/hands-desktop stop
+```
+
+## Known limits
+
+- Only GNOME, one monitor, 150 % scale and a Czech keyboard layout have been tried.
+- `hands` has a fixed 1280 × 800 screen and renders on the CPU, so 3D applications are slow.
+- `hands-desktop` types only characters available on the active keyboard layout, including accents made with dead keys. It refuses the whole text otherwise, for example with emoji.
+- `hands-desktop` ignores Caps Lock and shares the mouse and keyboard with the user.
+- Behaviour on a locked screen is unknown.
+
+## License
+
+[MIT](LICENSE)

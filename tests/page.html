@@ -1,0 +1,49 @@
+<!doctype html><html lang=en><meta charset=utf-8><title>Test page from hell</title>
+<style>
+body{font:15px sans-serif;margin:0 90px 0 16px}section{min-height:430px;border-top:3px solid #999;padding:8px 0}
+.column{display:inline-block;width:230px;min-height:170px;border:2px solid #555;vertical-align:top;margin-right:14px;padding:6px}
+.card{background:#fd8;padding:10px;margin:6px;touch-action:none;user-select:none;position:relative}
+#grid{height:260px;width:520px;overflow:auto;border:1px solid;position:relative}#grid button{position:absolute;left:4px;height:24px;width:320px}
+#ed{border:1px solid;min-height:60px;padding:8px;font-size:20px;width:600px}#ctx{position:fixed;background:#fff;border:1px solid;padding:4px;display:none}
+[role=listbox]{border:1px solid;width:260px}[aria-selected=true]{background:#8cf}canvas{border:1px solid}
+</style>
+<dialog id=consentbox><h2>Consent</h2><p>You cannot continue without this.</p><button id=ok>Accept all</button></dialog>
+<h1>Test page from hell</h1>
+<section><h2>Autocomplete</h2><label>Search birds <input id=search role=combobox autocomplete=off></label><div id=list></div>
+<p><button id=order>Order now</button> <button style=display:none>Order now</button> <span id=latebox></span></p></section>
+<section><h2>Nested frames</h2><iframe id=frame title=outer width=700 height=240></iframe></section>
+<section><h2>Board</h2><div class=column role=group aria-label="Column Waiting" data-s=waiting><div class=card role=button>Task A</div><div class=card role=button>Task B</div></div><div class=column role=group aria-label="Column Done" data-s=done></div></section>
+<section><h2>Ten thousand rows</h2><div id=grid tabindex=0 role=group aria-label="Record grid"><div id=spacer></div></div></section>
+<section><h2>Identical buttons</h2><table id=table></table></section>
+<section><h2>Canvas</h2><canvas id=cv width=600 height=300 role=img aria-label="Drawing canvas"></canvas></section>
+<section><h2>Editor</h2><div id=ed contenteditable role=textbox aria-label="Text editor"></div>
+<p><button id=spot>Context spot</button></p><div id=ctx role=menu><div role=menuitem tabindex=0>Duplicate</div><div role=menuitem tabindex=0>Archive</div></div></section>
+<section><h2>Form</h2><form id=fm><p><label>E-mail <input name=mail type=email required></label></p>
+<p><label>Region <select name=region><option>Praha<option>Vysočina<option>Zlínský</select></label></p>
+<p><label><input type=checkbox name=terms required> I accept the terms</label></p><button id=send disabled>Submit form</button></form></section>
+<script>
+const q=new URLSearchParams(location.search),S={test:q.get('t'),untrusted:0,clicks:[]};
+const $=i=>document.getElementById(i),report=()=>fetch('/state',{method:'POST',body:JSON.stringify(S)});
+for(const t of['click','keydown','pointerdown','drop'])addEventListener(t,e=>{if(!e.isTrusted)S.untrusted++},true);
+if(q.has('modal')){consentbox.showModal();ok.onclick=()=>{consentbox.close();S.consent=true;report()}}
+order.onclick=()=>{S.clicks.push('order');report()};
+if(q.has('late'))setTimeout(()=>{latebox.innerHTML='<button>Latecomer</button>';latebox.firstChild.onclick=()=>{S.clicks.push('late');report()}},1500);
+// autocomplete with a delay and stale answers; accented names test Unicode input
+const birds=['Žluna zelená','Žluva hajní','Žluna šedá','Čáp bílý','Sýkora'];let version=0,selected=-1;
+search.oninput=()=>{const v=++version,h=search.value;setTimeout(()=>{if(v!=version)return;selected=-1;list.innerHTML='<div role=listbox>'+birds.filter(p=>p.toLowerCase().startsWith(h.toLowerCase())).map(p=>`<div role=option>${p}</div>`).join('')+'</div>';S.options=list.querySelectorAll('[role=option]').length;report()},300+Math.random()*200)};
+search.onkeydown=e=>{const o=[...list.querySelectorAll('[role=option]')];if(e.key=='ArrowDown'){selected=Math.min(selected+1,o.length-1);o.forEach((x,i)=>x.setAttribute('aria-selected',i==selected));e.preventDefault()}if(e.key=='Enter'&&o[selected]){S.bird=search.value=o[selected].textContent;list.innerHTML='';report()}};
+// a frame in a frame with a closed shadow tree
+window.fromFrame=x=>{S.frame=x;report()};
+frame.srcdoc=`<p>Outer frame<iframe title=inner width=620 height=150 srcdoc="<div id=h></div><script>const r=h.attachShadow({mode:'closed'});r.innerHTML='<label>Secret password <input id=i></label> <button>Confirm in frame</button>';r.querySelector('button').onclick=e=>top.fromFrame({text:r.getElementById('i').value,trusted:e.isTrusted})<\/script>"></iframe>`;
+// drag and drop on pointer events with a threshold
+document.querySelectorAll('.card').forEach(u=>u.onpointerdown=e=>{u.setPointerCapture(e.pointerId);const x=e.clientX,y=e.clientY;let moves=0,t=0;u.onpointermove=m=>{moves++;if(Math.hypot(m.clientX-x,m.clientY-y)>8)t=1;if(t){u.style.left=m.clientX-x+'px';u.style.top=m.clientY-y+'px'}};u.onpointerup=k=>{u.onpointermove=u.onpointerup=null;u.style.left=u.style.top=0;u.style.visibility='hidden';const c=document.elementFromPoint(k.clientX,k.clientY)?.closest('.column');u.style.visibility='';if(t&&moves>5&&c)c.append(u);S.board=Object.fromEntries([...document.querySelectorAll('.column')].map(s=>[s.dataset.s,[...s.children].map(d=>d.textContent)]));report()}});
+// virtual grid: only the visible rows are in the DOM
+spacer.style.height=1e4*28+'px';const render=()=>{grid.querySelectorAll('button').forEach(b=>b.remove());const o=Math.floor(grid.scrollTop/28);for(let i=o;i<Math.min(1e4,o+10);i++){const b=document.createElement('button');b.textContent='Record '+String(i).padStart(5,'0');b.style.top=i*28+2+'px';b.onclick=()=>{S.record=i;report()};grid.append(b)}};grid.onscroll=render;render();
+let people=['Alpha','Beta','Gamma'];const renderTable=()=>{table.innerHTML='';people.forEach(l=>{const r=table.insertRow();r.insertCell().textContent=l;const b=document.createElement('button');b.textContent='Delete';b.onclick=()=>{people=people.filter(x=>x!=l);S.people=people;renderTable();report()};r.insertCell().append(b)})};renderTable();
+const c=cv.getContext('2d',{willReadFrequently:true});let down=0,strokes=0;c.lineWidth=4;cv.onpointerdown=e=>{down=1;cv.setPointerCapture(e.pointerId);c.beginPath();c.moveTo(e.offsetX,e.offsetY)};cv.onpointermove=e=>{if(down){c.lineTo(e.offsetX,e.offsetY);c.stroke();c.beginPath();c.moveTo(e.offsetX,e.offsetY)}};cv.onpointerup=()=>{down=0;const d=c.getImageData(0,0,600,300).data;let n=0;for(let i=3;i<d.length;i+=4)n+=d[i]/255;S.canvas={strokes:++strokes,ink:Math.round(n)};report()};
+ed.oninput=()=>{S.editor=ed.innerHTML;report()};
+spot.oncontextmenu=e=>{e.preventDefault();ctx.style.cssText=`display:block;left:${e.clientX}px;top:${e.clientY}px`};spot.ondblclick=()=>{S.clicks.push('double');report()};
+ctx.onclick=e=>{S.menu=e.target.textContent;ctx.style.display='none';report()};
+fm.oninput=()=>send.disabled=!fm.checkValidity();fm.onsubmit=e=>{e.preventDefault();S.form=Object.fromEntries(new FormData(fm));report()};
+onload=()=>{S.loaded=true;report()};
+</script></html>
