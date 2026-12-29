@@ -9,6 +9,17 @@
 - Background work must not take the mouse away from the user.
 - The real desktop only with the user's consent.
 
+## Code layout
+
+```
+bin/hands, bin/hands-desktop    launchers
+hands/screen.py                 hands: commands, choosing an element by name, messages
+hands/desktop.py                hands-desktop: commands, the daemon's rules
+hands/ubuntu/                   the same two files again, with everything that talks to Ubuntu
+```
+
+What an agent sees is in the shared files, so it stays the same on every operating system. To add a system, write its `screen.py` and `desktop.py` and choose them in `hands/__init__.py`. The first lines of the Ubuntu files list what the shared code calls.
+
 ## hands: the virtual screen
 
 ![hands talks to an application on Xvfb through XTest, AT-SPI and PIL](hands.svg)

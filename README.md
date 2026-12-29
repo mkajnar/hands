@@ -9,7 +9,7 @@ Eyes, a mouse and a keyboard for AI agents on Ubuntu. Hands controls any applica
 | `hands` | a separate virtual screen | background work that never disturbs the user |
 | `hands-desktop` | the real GNOME desktop, with the user's consent | work in windows the user already has open |
 
-Each command is a single Python file. Neither contains a model or makes decisions: the agent looks at a screenshot, decides, and sends the next command.
+Both commands are plain Python. Neither contains a model or makes decisions: the agent looks at a screenshot, decides, and sends the next command.
 
 > **Status: working prototype.** It has been tried on one computer only. There, all 17 tests of `hands` and all 17 checks of `hands-desktop` pass. Read [Security](#security) before you connect it to a real desktop.
 
@@ -23,7 +23,7 @@ sudo apt install xvfb xauth python3-gi python3-pil gir1.2-atspi-2.0 gir1.2-gstre
 ./install.sh
 ```
 
-To uninstall, delete `~/.local/bin/hands`, `~/.local/bin/hands-desktop` and `~/.local/state/hands`.
+To uninstall, delete `~/.local/bin/hands`, `~/.local/bin/hands-desktop`, `~/.local/share/hands` and `~/.local/state/hands`. To update, delete the first three and run `./install.sh` again.
 
 ## Use the virtual screen
 
