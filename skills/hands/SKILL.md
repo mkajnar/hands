@@ -19,7 +19,7 @@ Bez zadání spusť jen `status` obou variant, stručně napiš výsledek a zept
 ~/src/hands/bin/hands-desktop
 ```
 
-V `PATH` být nemusí, volej ho celou cestou. Níže je zkráceno na `hands` a `hands-desktop`. Při rozporu s tímto textem platí `--help`. Podrobnosti: `~/src/hands/README.md` a `~/src/hands/docs/DESIGN.md`.
+V `PATH` být nemusí, volej ho celou cestou. Níže je zkráceno na `hands` a `hands-desktop`. Při rozporu s tímto textem platí `--help`. Podrobnosti: `~/src/hands/README.cs.md` a `~/src/hands/docs/DESIGN.cs.md`.
 
 ## Volba varianty
 

@@ -1,5 +1,7 @@
 # Design of Hands
 
+**English** · [Česky](DESIGN.cs.md)
+
 ## Goals
 
 - Control any application: look, click, type.

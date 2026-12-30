@@ -124,7 +124,7 @@ Claude Code čte jen kopii v `~/.claude/skills`, proto to po každé změně ski
 - **Klik může minout.** Nástroj neví, co je pod kurzorem. Když se okno po pořízení snímku pohne, klik dopadne jinam. Nevratné kroky si nech od agenta nejdřív potvrdit.
 - **Virtuální obrazovka není sandbox.** Aplikace na ní vidí tvoje soubory i síť.
 
-Podrobnosti a omezení jsou v [docs/DESIGN.md](docs/DESIGN.md#security) (anglicky).
+Podrobnosti a omezení jsou v [docs/DESIGN.cs.md](docs/DESIGN.cs.md#bezpečnost).
 
 ## Testy
 
