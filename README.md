@@ -13,6 +13,8 @@ Eyes, a mouse and a keyboard for AI agents on Ubuntu. Hands controls any applica
 
 Both commands are plain Python. Neither contains a model or makes decisions: the agent looks at a screenshot, decides, and sends the next command.
 
+> **Private by design: with a local model, nothing leaves your computer.** Hands itself sends nothing anywhere. Give it a model that runs on your own machine and the screenshots stay there too. See [Local models](#local-models).
+
 > **Status: working prototype.** It has been tried on one computer only. There, all 22 tests of `hands` and all 18 checks of `hands-desktop` pass. Read [Security](#security) before you connect it to a real desktop.
 
 ## What is new
@@ -116,10 +118,26 @@ cp skills/hands-en/SKILL.md ~/.claude/skills/hands/
 
 Claude Code reads only the copy in `~/.claude/skills`, so repeat this after every change of the skill.
 
+## Local models
+
+**This is the biggest advantage of Hands for private work: the tool and the model can both run on your computer, so nobody else sees your screen.** The model has to read images and call tools. By their publishers' descriptions, these do:
+
+| Model | In LM Studio | Memory, at least | Licence |
+|---|---|---|---|
+| **[Qwen4 35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)**, the first choice | [`qwen/qwen4-35b-a3b`](https://lmstudio.ai/models/qwen/qwen4-35b-a3b) | 22 GB | Apache 2.0 |
+| **[Mistral 5 Nano](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)**, for powerful machines | [`mistralai/mistral-5-nano-preview`](https://lmstudio.ai/models/mistralai/mistral-5-nano-preview) | 55 GB | Mistral's own, with limits for large companies |
+| [GLM-4.6V-Flash](https://huggingface.co/zai-org/GLM-4.6V-Flash) | [`zai-org/glm-4.6v-flash`](https://lmstudio.ai/models/zai-org/glm-4.6v-flash) | 8 GB | MIT |
+| [Gemma 4 12B](https://huggingface.co/google/gemma-4-12B-it) | [`google/gemma-4-12b`](https://lmstudio.ai/models/google/gemma-4-12b) | 7 GB | Apache 2.0 |
+| [Qwen3-VL 8B](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | [`qwen/qwen3-vl-8b`](https://lmstudio.ai/models/qwen/qwen3-vl-8b) | 6 GB | Apache 2.0 |
+
+- **Use [LM Studio](https://lmstudio.ai), not Ollama.** As of 30 December 2026, Mistral 5 Nano from Ollama accepts text only, so it cannot see screenshots. Ollama also offers models marked `cloud`, and those do not run on your computer.
+- **The whole agent has to be local.** Web search or another online tool can still send data out.
+- **Not tried with Hands yet.** So far Hands has been used with Claude Code. Start with a simple task on the virtual screen.
+
 ## Security
 
 - **Consent is saved.** GNOME returns a token stored in `~/.local/state/hands/desktop.token` (mode 0600), and the next start connects without a dialog. Any program running under the same account can use the token or the daemon's socket. Delete the token to withdraw consent.
-- **Screenshots can leak.** Hands sends nothing anywhere. But if a cloud model reads the screenshot, everything on the screen goes to its provider.
+- **Screenshots can leak, but only to a cloud model.** Hands sends nothing anywhere. If a cloud model reads the screenshot, everything on the screen goes to its provider. **With a [local model](#local-models) this is not a problem: nothing is shared with anyone.**
 - **Passwords belong to the user.** While GNOME shows a password dialog, `hands-desktop` refuses mouse and keyboard commands. It does not recognise password fields on web pages or in ordinary applications.
 - **A click can miss.** The tool does not know what is under the pointer. If a window moves after the screenshot, the click lands elsewhere. Have the agent confirm irreversible steps first.
 - **The virtual screen is not a sandbox.** Applications on it see your files and network.

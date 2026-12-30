@@ -13,6 +13,8 @@ Oči, myš a klávesnice pro AI agenty na Ubuntu. Hands ovládá jakoukoli aplik
 
 Oba příkazy jsou čistý Python. Neobsahují žádný model a nic nerozhodují: agent se podívá na snímek, rozhodne se a pošle další příkaz.
 
+> **Soukromí jako výhoda: s lokálním modelem nic neopustí tvůj počítač.** Samotné Hands nikam nic neposílá. Když k němu dáš model, který běží přímo u tebe, zůstanou doma i snímky obrazovky. Viz [Lokální modely](#lokální-modely).
+
 > **Stav: funkční prototyp.** Vyzkoušený je jen na jednom počítači. Tam prochází všech 22 testů `hands` a všech 18 kontrol `hands-desktop`. Než Hands připojíš ke skutečné ploše, přečti si [Bezpečnost](#bezpečnost).
 
 ## Co je nového
@@ -116,10 +118,26 @@ cp skills/hands/SKILL.md ~/.claude/skills/hands/
 
 Claude Code čte jen kopii v `~/.claude/skills`, proto to po každé změně skillu zopakuj.
 
+## Lokální modely
+
+**Tohle je největší výhoda Hands pro soukromou práci: nástroj i model můžou běžet na tvém počítači, takže tvou obrazovku nevidí nikdo cizí.** Model musí umět číst obrázky a volat nástroje. Podle popisu vydavatelů to umí tyhle:
+
+| Model | V LM Studiu | Paměť aspoň | Licence |
+|---|---|---|---|
+| **[Qwen4 35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)**, první volba | [`qwen/qwen4-35b-a3b`](https://lmstudio.ai/models/qwen/qwen4-35b-a3b) | 22 GB | Apache 2.0 |
+| **[Mistral 5 Nano](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)**, pro silné stroje | [`mistralai/mistral-5-nano-preview`](https://lmstudio.ai/models/mistralai/mistral-5-nano-preview) | 55 GB | vlastní od Mistralu, s omezením pro velké firmy |
+| [GLM-4.6V-Flash](https://huggingface.co/zai-org/GLM-4.6V-Flash) | [`zai-org/glm-4.6v-flash`](https://lmstudio.ai/models/zai-org/glm-4.6v-flash) | 8 GB | MIT |
+| [Gemma 4 12B](https://huggingface.co/google/gemma-4-12B-it) | [`google/gemma-4-12b`](https://lmstudio.ai/models/google/gemma-4-12b) | 7 GB | Apache 2.0 |
+| [Qwen3-VL 8B](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | [`qwen/qwen3-vl-8b`](https://lmstudio.ai/models/qwen/qwen3-vl-8b) | 6 GB | Apache 2.0 |
+
+- **Použij [LM Studio](https://lmstudio.ai), ne Ollamu.** Mistral 5 Nano z Ollamy k 30. prosinci 2026 přijímá jen text, takže snímky nevidí. Ollama navíc nabízí i modely s označením `cloud` a ty na tvém počítači neběží.
+- **Lokální musí být celý agent.** Vyhledávání na webu nebo jiný online nástroj může data poslat ven i tak.
+- **S Hands zatím nevyzkoušené.** Hands se dosud používalo s Claude Code. Začni jednoduchým úkolem na virtuální obrazovce.
+
 ## Bezpečnost
 
 - **Souhlas se ukládá.** GNOME vrátí token uložený v `~/.local/state/hands/desktop.token` (práva 0600) a příští start se připojí bez dialogu. Token i soket démona může použít každý program, který běží pod stejným účtem. Souhlas odvoláš smazáním tokenu.
-- **Snímky můžou uniknout.** Hands nikam nic neposílá. Když ale snímek čte model v cloudu, dostane jeho provozovatel všechno, co je na obrazovce.
+- **Snímky můžou uniknout, ale jen ke cloudovému modelu.** Hands nikam nic neposílá. Když snímek čte model v cloudu, dostane jeho provozovatel všechno, co je na obrazovce. **S [lokálním modelem](#lokální-modely) tohle není problém: nic se s nikým nesdílí.**
 - **Hesla patří uživateli.** Dokud GNOME ukazuje okno s heslem, `hands-desktop` odmítá příkazy pro myš a klávesnici. Pole pro heslo na webu ani v běžných aplikacích nepozná.
 - **Klik může minout.** Nástroj neví, co je pod kurzorem. Když se okno po pořízení snímku pohne, klik dopadne jinam. Nevratné kroky si nech od agenta nejdřív potvrdit.
 - **Virtuální obrazovka není sandbox.** Aplikace na ní vidí tvoje soubory i síť.
