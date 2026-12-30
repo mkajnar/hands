@@ -1,5 +1,7 @@
 # Hands
 
+**English** · [Česky](README.cs.md)
+
 Eyes, a mouse and a keyboard for AI agents on Ubuntu. Hands controls any application from the command line, with no cloud service and no extra account.
 
 ![An agent uses hands on a virtual screen and hands-desktop on the real desktop after the user consents](docs/overview.svg)
@@ -103,11 +105,13 @@ On the first start GNOME asks for consent. The other commands match `hands`, inc
 
 ## Use from Claude Code
 
-`skills/hands` is a skill in Czech that teaches Claude Code when and how to use both commands. It expects this repository in `~/src/hands`.
+A skill teaches Claude Code when and how to use both commands. It comes in [English](skills/hands-en/SKILL.md) and in [Czech](skills/hands/SKILL.md), with the same content. Both expect this repository in `~/src/hands`.
+
+Install one of them, here the English one. For the Czech one, copy `skills/hands/SKILL.md` instead:
 
 ```sh
-mkdir -p ~/.claude/skills
-cp -r skills/hands ~/.claude/skills/
+mkdir -p ~/.claude/skills/hands
+cp skills/hands-en/SKILL.md ~/.claude/skills/hands/
 ```
 
 Claude Code reads only the copy in `~/.claude/skills`, so repeat this after every change of the skill.

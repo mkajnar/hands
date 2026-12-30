@@ -1,0 +1,158 @@
+# Hands
+
+[English](README.md) · **Česky**
+
+Oči, myš a klávesnice pro AI agenty na Ubuntu. Hands ovládá jakoukoli aplikaci z příkazové řádky, bez cloudové služby a bez dalšího účtu.
+
+![Agent používá hands na virtuální obrazovce a hands-desktop na skutečné ploše, když uživatel souhlasí](docs/overview.svg)
+
+| Příkaz | Kde pracuje | K čemu je |
+|---|---|---|
+| `hands` | na oddělené virtuální obrazovce | práce na pozadí, která uživatele nikdy neruší |
+| `hands-desktop` | na skutečné ploše GNOME, se souhlasem uživatele | práce v oknech, která už má uživatel otevřená |
+
+Oba příkazy jsou čistý Python. Neobsahují žádný model a nic nerozhodují: agent se podívá na snímek, rozhodne se a pošle další příkaz.
+
+> **Stav: funkční prototyp.** Vyzkoušený je jen na jednom počítači. Tam prochází všech 22 testů `hands` a všech 18 kontrol `hands-desktop`. Než Hands připojíš ke skutečné ploše, přečti si [Bezpečnost](#bezpečnost).
+
+## Co je nového
+
+### 30. prosince 2026: rychlejší a víc kroků v jednom volání
+
+Stejný úkol, vyplnění formuláře v Chromu a pořízení snímku, teď trvá **0,85 s místo 4,5 s** a agent potřebuje **jedno volání místo šesti**.
+
+- **Víc kroků v jednom volání.** [`--then`](#víc-kroků-v-jednom-volání) spojuje příkazy, `wait` čeká na text nebo na klidný obraz a `look -` ukáže snímek agentovi rovnou.
+- **Čeká se na obraz, ne na hodiny.** `hands` sleduje obrazovku a pokračuje, jakmile aplikace vykreslí odpověď. Dřív čekal pevně danou dobu.
+- **Rychlejší kontrola hesla.** `hands-desktop` se před každým příkazem pro myš nebo klávesnici podívá, jestli není otevřené okno s heslem. Na vyzkoušené ploše to trvalo 950 ms, teď 4 ms.
+- **Přísnější kontrola hesla.** Při psaní se opakuje po každých 10 znacích místo 40, takže do okna s heslem může utéct méně textu.
+- **Skill pro Claude Code.** Naučí agenta tohle všechno používat, viz [Použití z Claude Code](#použití-z-claude-code).
+- **Víc testů.** `hands` jich má 22 místo 17 a `hands-desktop` jde zkontrolovat [bez zásahu do tvé plochy](#testy).
+
+| Příkaz | Dřív | Teď |
+|---|---|---|
+| `hands type`, 50 znaků | 1280 ms | 267 ms |
+| `hands type`, 20 českých znaků | 1247 ms | 200 ms |
+| `hands scroll` | 1262 ms | 383 ms |
+| `hands click JMÉNO` | 273 ms | 202 ms |
+| `hands key` | 97 ms | 210 ms |
+| `hands hover` | 172 ms | 208 ms |
+| `hands-desktop look` | 582 ms | 203 ms |
+| `hands-desktop type`, 40 znaků | 1059 ms | 328 ms |
+| `hands-desktop drag` | 1482 ms | 920 ms |
+
+`key` a `hover` jsou pomalejší záměrně: nově čekají, až aplikace odpoví. Všechny časy jsou mediány z jednoho počítače. Časy `hands-desktop` pocházejí z odděleného GNOME, kde byla kontrola hesla rychlá už dřív, takže její zrychlení v nich není.
+
+## Instalace
+
+Hands se vyvíjí na Ubuntu 26.04 s GNOME na Waylandu.
+
+```sh
+sudo apt install xvfb xauth libxtst6 libxdamage1 python3-gi python3-pil gir1.2-atspi-2.0 gir1.2-gstreamer-1.0 \
+    gir1.2-gst-plugins-base-1.0 gstreamer1.0-pipewire gstreamer1.0-plugins-base
+./install.sh
+```
+
+Pro odinstalaci smaž `~/.local/bin/hands`, `~/.local/bin/hands-desktop`, `~/.local/share/hands` a `~/.local/state/hands`. Pro aktualizaci smaž první tři a znovu spusť `./install.sh`.
+
+## Virtuální obrazovka
+
+```sh
+hands start
+hands run gnome-calculator
+hands type "17*23" --enter
+hands find 391
+hands look /tmp/screenshot.png
+hands stop
+```
+
+| Příkaz | Co dělá |
+|---|---|
+| `run PŘÍKAZ [ARGUMENT...]` | spustí aplikaci |
+| `look [SOUBOR]` | uloží snímek; `look -` ho vypíše jako data URI |
+| `find [TEXT] [--all]` | vypíše prvky podle jména |
+| `click JMÉNO` nebo `click X Y` | klikne; `--double`, `--right`, `--role ROLE` |
+| `scroll SMĚR [N] [--at MÍSTO]` | otočí kolečkem myši |
+| `hover MÍSTO`, `drag ODKUD KAM` | najede myší, přetáhne |
+| `type TEXT [--enter]`, `key ctrl+s ...` | napíše text, stiskne zkratky |
+| `wait [TEXT] [--gone]` | počká, až je TEXT vidět nebo až zmizí; bez TEXTU čeká na klidný obraz |
+| `start`, `status`, `stop` | zapne obrazovku, ukáže její stav, vypne ji |
+
+`MÍSTO` je jméno prvku nebo `x,y`. Když nastavíš `HANDS_SESSION=jmeno`, může vedle sebe běžet několik obrazovek.
+
+### Víc kroků v jednom volání
+
+Agenta nejvíc zdržuje jeho vlastní kolo mezi dvěma příkazy. Když kroky spojíš přes `--then`, tahle kola ušetříš:
+
+```sh
+hands click Hledat --then type "sýkora modřinka" --enter --then wait Výsledky --then look -
+```
+
+Všechny kroky se zkontrolují dřív, než se spustí první. Když některý selže, zbytek se přeskočí a výstup řekne, který to byl. `look -` musí být poslední: Claude Code pak ukáže obrázek modelu rovnou, bez otevírání souboru.
+
+Mezi příkazy nejsou potřeba pauzy: `hands` skončí, až aplikace vykreslí první odpověď. Na to, co přijde později, třeba na stránku ze sítě, použij `wait`.
+
+## Skutečná plocha
+
+```sh
+hands-desktop start
+hands-desktop look /tmp/desktop.png
+hands-desktop click 640 400
+hands-desktop type "Ahoj"
+hands-desktop stop
+```
+
+Při prvním startu požádá GNOME o souhlas. Ostatní příkazy jsou stejné jako u `hands`, včetně `--then`, `wait` a `look -`. Liší se v tom, že místa jsou vždy souřadnice na snímku, `run` a `find` chybí a `wait` nebere text. `look --crop X,Y,ŠÍŘKA,VÝŠKA` uloží výřez v plném rozlišení.
+
+## Použití z Claude Code
+
+Skill naučí Claude Code, kdy a jak oba příkazy používat. Je [česky](skills/hands/SKILL.md) i [anglicky](skills/hands-en/SKILL.md) a obsah je stejný. Obě verze čekají tenhle repozitář v `~/src/hands`.
+
+Nainstaluj jednu z nich, tady českou. Pro anglickou zkopíruj místo toho `skills/hands-en/SKILL.md`:
+
+```sh
+mkdir -p ~/.claude/skills/hands
+cp skills/hands/SKILL.md ~/.claude/skills/hands/
+```
+
+Claude Code čte jen kopii v `~/.claude/skills`, proto to po každé změně skillu zopakuj.
+
+## Bezpečnost
+
+- **Souhlas se ukládá.** GNOME vrátí token uložený v `~/.local/state/hands/desktop.token` (práva 0600) a příští start se připojí bez dialogu. Token i soket démona může použít každý program, který běží pod stejným účtem. Souhlas odvoláš smazáním tokenu.
+- **Snímky můžou uniknout.** Hands nikam nic neposílá. Když ale snímek čte model v cloudu, dostane jeho provozovatel všechno, co je na obrazovce.
+- **Hesla patří uživateli.** Dokud GNOME ukazuje okno s heslem, `hands-desktop` odmítá příkazy pro myš a klávesnici. Pole pro heslo na webu ani v běžných aplikacích nepozná.
+- **Klik může minout.** Nástroj neví, co je pod kurzorem. Když se okno po pořízení snímku pohne, klik dopadne jinam. Nevratné kroky si nech od agenta nejdřív potvrdit.
+- **Virtuální obrazovka není sandbox.** Aplikace na ní vidí tvoje soubory i síť.
+
+Podrobnosti a omezení jsou v [docs/DESIGN.md](docs/DESIGN.md#security) (anglicky).
+
+## Testy
+
+```sh
+tests/run.py            # 16 testů v Chromu, 5 v Blenderu, 1 na spuštění, vše na virtuálních obrazovkách
+tests/run.py Chrome     # jen některé z nich
+```
+
+Testy v Chromu potřebují `google-chrome`. Testy v Blenderu se přeskočí, když Blender není nainstalovaný.
+
+`tests/isolated_gnome.py [MĚŘÍTKO]` zkontroluje `hands-desktop` v odděleném GNOME bez okna: asi 25 sekund, bez souhlasu a bez zásahu do tvé plochy. Potřebuje navíc `gir1.2-gcr-4`.
+
+Kontrola skutečné plochy zabere obrazovku asi na 20 sekund a schválně otevře okno s heslem. Nehýbej myší a **heslo nezadávej**, okno se zavře samo.
+
+```sh
+bin/hands-desktop start
+tests/check_desktop.py
+bin/hands-desktop stop
+```
+
+## Známá omezení
+
+- Vyzkoušené je jen GNOME, jeden monitor a české rozložení klávesnice. Měřítka 100, 125 a 200 % jsou vyzkoušená jen v odděleném GNOME.
+- `hands` má pevnou obrazovku 1280 × 800 a kreslí na procesoru, takže 3D aplikace jsou pomalé.
+- `hands-desktop` napíše jen znaky, které jsou na aktivním rozložení klávesnice, včetně háčků a čárek přes mrtvé klávesy. Jinak odmítne celý text, třeba kvůli emoji.
+- `hands-desktop` nebere ohled na Caps Lock a o myš a klávesnici se dělí s uživatelem.
+- Chování na zamčené obrazovce není známé.
+
+## Licence
+
+[MIT](LICENSE)
