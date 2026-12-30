@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """Check hands-desktop on the real desktop. Covers the screen for about 20 seconds: run it only when the user knows.
-Needs: hands-desktop start. It also opens a system password dialog on purpose; do not enter the password."""
+Needs: hands-desktop start. It also opens a system password dialog on purpose; do not enter the password.
+isolated_gnome.py runs the same check without touching the real desktop."""
 import json, os, subprocess, sys, tempfile, time
 
 DIR = os.path.dirname(os.path.abspath(__file__))
@@ -66,7 +67,8 @@ def main():
         n, _ = act("drag", "400,500", "1200,650")
         s, u = new(n, "press"), new(n, "release")
         report("drag", bool(s and u) and near(s[0][2:], (400, 500)) and near(u[-1][1:], (1200, 650)), (s, u))
-        for t in ("Hello World 123 @#${}[]\\|~<>&*'\"", "Příliš žluťoučký kůň úpěl ďábelské ódy", "ŽLUŤOUČKÝ KŮŇ ĎŤŇ Ó"):
+        # Composed letters used to overtake plain ones, so mix them.
+        for t in ("aďbťcňdóeĎfŤgŇhÓ iďjťkňlómĎnŤoŇpÓ " * 3, "Hello World 123 @#${}[]\\|~<>&*'\"", "Příliš žluťoučký kůň úpěl ďábelské ódy", "ŽLUŤOUČKÝ KŮŇ ĎŤŇ Ó"):
             act("key", "ctrl+a", "delete")
             _, r = act("type", t, fail_ok=True)
             if "cannot be typed" in r.stderr:
@@ -82,7 +84,8 @@ def main():
         n, _ = act("click", "900", "600", "--right")
         s = new(n, "press")
         report("right button", bool(s) and s[0][0] == 3, s)
-        dialog = subprocess.Popen(["pkexec", "--disable-internal-agent", "/usr/bin/true"], stderr=subprocess.DEVNULL)
+        dialog = subprocess.Popen([os.path.join(DIR, "isolated_gnome.py"), "_dialog"] if os.environ.get("HANDS_ISOLATED")
+                                  else ["pkexec", "--disable-internal-agent", "/usr/bin/true"], stderr=subprocess.DEVNULL)
         try:
             time.sleep(1.5)
             n = len(log())

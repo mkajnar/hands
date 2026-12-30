@@ -2,7 +2,7 @@
 
   hands start                     start the virtual screen
   hands run COMMAND [ARG...]      launch an application on it
-  hands look [FILE.png]           save a screenshot and print its path
+  hands look [FILE.png | -]       save a screenshot and print its path; - prints the picture as a data URI
   hands find [TEXT] [--all]       list elements by name (centre x,y; ~ means approximate)
   hands click NAME | X Y          click (--double, --right, --role ROLE)
   hands scroll DIRECTION [N]      mouse wheel: up, down, left, right (--at PLACE)
@@ -10,13 +10,17 @@
   hands drag FROM TO              drag with the mouse; PLACE is an element name or x,y
   hands type TEXT [--enter]       type text into the focused field
   hands key ctrl+s [...]          press a key or a shortcut
+  hands wait [TEXT] [--gone]      wait until TEXT is visible (or gone); without TEXT until the picture is still
   hands status | hands stop       show state, clean up
+
+Join steps with --then to run them in one call; the first failure stops the rest:
+  hands click Search --then type "blue tit" --enter --then wait Results --then look -
 
 Set HANDS_SESSION=name to open another, independent screen.
 Never touches the real desktop. Applications can still see your files and network: this is not a sandbox.
 """
 import argparse, sys, time
-from hands import H, W, Error, this_system
+from hands import H, W, Error, perform, picture, this_system
 
 system = this_system("screen")
 
@@ -53,22 +57,45 @@ def describe(p):
             f"{'' if p['enabled'] else '  (disabled)'}")
 
 
+def search(text, unnamed=False):
+    q = (text or "").casefold()
+    return [p for p in system.elements(system.load()) if (q in p["name"].casefold() or q in p["text"].casefold())
+            and (unnamed or p["name"] or p["text"])]
+
+
 def c_find(a):
-    q = (a.text or "").casefold()
-    found = [p for p in system.elements(system.load()) if q in p["name"].casefold() or q in p["text"].casefold()]
-    if not a.all:
-        found = [p for p in found if p["name"] or p["text"]]
-    for p in found:
-        print(describe(p))
+    found = search(a.text, a.all)
     if not found:
         raise Error("nothing like that is visible")
+    return "\n".join(map(describe, found))
+
+
+def c_wait(a):
+    if not a.text:
+        still = system.connect(system.load()).settle(0.5, 0.5, a.timeout or 3)
+        return "the picture is still" if still else "the picture keeps changing"
+    end = time.monotonic() + (a.timeout or 10)
+    while True:
+        found = [p for p in search(a.text) if centre(p)]
+        if bool(found) != a.gone:
+            system.connect(system.load()).settle(0.1, 0.1)  # elements can be ahead of the picture
+            return "\n".join(map(describe, found)) or f"gone: {a.text}"
+        if time.monotonic() > end:
+            raise Error(f"{a.text!r} is {'still' if a.gone else 'not'} visible after {a.timeout or 10:g} s")
+        time.sleep(0.1)
+
+
+def c_look(a):
+    return picture(system.look(None)) if a.file == "-" else str(system.look(a.file))
 
 
 def find_target(s, name, role=None):
     """Exactly one element by name; when there are more, it does not guess."""
     q = name.casefold()
-    cand = [p for p in system.elements(s) if centre(p) and p["enabled"] and (not role or p["role"] == role)]
-    match = [p for p in cand if p["name"].casefold() == q] or [p for p in cand if q in p["name"].casefold()]
+    # The name goes first: the application is asked about the rest only where the name fits.
+    cand = [p for p in system.elements(s) if q in p["name"].casefold() and p["enabled"]
+            and (not role or p["role"] == role) and centre(p)]
+    match = [p for p in cand if p["name"].casefold() == q] or cand
     # A real control wins over a label with the same words elsewhere.
     match = [p for p in match if p["action"] or p["role"] in CLICKABLE] or match
     # Nested matches (a button and its label) are one place: keep the deepest clickable one.
@@ -118,12 +145,12 @@ def c_click(a):
         if p["gtk4"] and p["action"] and not (a.right or a.double):
             if not p["action"]():
                 raise Error("the application refused the action: " + what)
-            time.sleep(0.4)  # a GTK button acts after 250 ms; the next command must not overtake it
-            print("clicked (by action):", what)
-            return
+            time.sleep(0.25)  # only then does a GTK button act; the next command must not overtake it
+            system.connect(s).settle()
+            return "clicked (by action): " + what
         x, y = exact_centre(p)
-    system.Input(s).click(x, y, 3 if a.right else 1, 2 if a.double else 1)
-    print("clicked:", what)
+    system.connect(s).click(x, y, 3 if a.right else 1, 2 if a.double else 1)
+    return "clicked: " + what
 
 
 def c_scroll(a):
@@ -131,7 +158,7 @@ def c_scroll(a):
     if not 1 <= a.count <= 200:
         raise Error("the number of wheel clicks must be 1 to 200")
     point = place(s, a.at) if a.at else None
-    x = system.Input(s)
+    x = system.connect(s)
     if not point:
         windows = x.windows()
         if not windows:
@@ -139,37 +166,31 @@ def c_scroll(a):
         _, ox, oy, w, h, _ = windows[-1]
         point = min(max(ox + w // 2, 0), W - 1), min(max(oy + h // 2, 0), H - 1)
     x.wheel(*point, a.direction, a.count)
-    system.settle(s)
-    print(f"scrolled {a.direction} by {a.count} at {point[0]},{point[1]}")
+    return f"scrolled {a.direction} by {a.count} at {point[0]},{point[1]}"
 
 
 def c_hover(a):
     s = system.load()
     x, y = place(s, a.place)
-    m = system.Input(s)
-    m.move(max(x - 3, 0), y)  # two moves, so the application gets an event even if the pointer is already there
-    m.move(x, y)
-    m.sync(0.1)
-    print(f"pointer at {x},{y}")
+    system.connect(s).hover(x, y)
+    return f"pointer at {x},{y}"
 
 
 def c_drag(a):
     s = system.load()
     src, dst = place(s, a.source), place(s, a.target)
-    system.Input(s).drag(src, dst)
-    print("dragged %d,%d -> %d,%d" % (src + dst))
+    system.connect(s).drag(src, dst)
+    return "dragged %d,%d -> %d,%d" % (src + dst)
 
 
 def c_type(a):
-    system.Input(system.load()).type(a.text + ("\n" if a.enter else ""))
-    print("characters typed:", len(a.text))
+    system.connect(system.load()).type(a.text + ("\n" if a.enter else ""))
+    return f"characters typed: {len(a.text)}"
 
 
 def c_key(a):
-    x = system.Input(system.load())
-    for k in a.keys:
-        x.shortcut(k)
-    print("pressed:", " ".join(a.keys))
+    system.connect(system.load()).keys(a.keys)
+    return "pressed: " + " ".join(a.keys)
 
 
 def main():
@@ -177,9 +198,11 @@ def main():
     sp = ap.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
     for n, f in [("start", system.start), ("stop", system.stop), ("status", system.status)]:
         sp.add_parser(n).set_defaults(f=lambda a, f=f: f())
-    p = sp.add_parser("run"); p.add_argument("command", nargs=argparse.REMAINDER); p.set_defaults(f=lambda a: system.run(a.command))
-    p = sp.add_parser("look"); p.add_argument("file", nargs="?"); p.set_defaults(f=lambda a: system.look(a.file))
+    p = sp.add_parser("run"); p.add_argument("command"); p.add_argument("args", nargs=argparse.REMAINDER); p.set_defaults(f=lambda a: system.run([a.command, *a.args]))
+    p = sp.add_parser("look"); p.add_argument("file", nargs="?"); p.set_defaults(f=c_look)
     p = sp.add_parser("find"); p.add_argument("text", nargs="?"); p.add_argument("--all", action="store_true"); p.set_defaults(f=c_find)
+    p = sp.add_parser("wait"); p.add_argument("text", nargs="?"); p.add_argument("--gone", action="store_true")
+    p.add_argument("--timeout", type=float, metavar="SECONDS"); p.set_defaults(f=c_wait)
     p = sp.add_parser("click"); p.add_argument("target", nargs="+"); p.add_argument("--role")
     p.add_argument("--double", action="store_true"); p.add_argument("--right", action="store_true"); p.set_defaults(f=c_click)
     p = sp.add_parser("scroll"); p.add_argument("direction", choices=["up", "down", "left", "right"]); p.add_argument("count", nargs="?", type=int, default=3)
@@ -188,10 +211,4 @@ def main():
     p = sp.add_parser("drag"); p.add_argument("source"); p.add_argument("target"); p.set_defaults(f=c_drag)
     p = sp.add_parser("type"); p.add_argument("text"); p.add_argument("--enter", action="store_true"); p.set_defaults(f=c_type)
     p = sp.add_parser("key"); p.add_argument("keys", nargs="+"); p.set_defaults(f=c_key)
-    a = ap.parse_args()
-    if a.cmd == "run" and not a.command:
-        ap.error("missing command")
-    try:
-        a.f(a)
-    except Error as e:
-        sys.exit(f"hands: {e}")
+    perform(ap, sys.argv[1:])

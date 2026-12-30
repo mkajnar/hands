@@ -120,6 +120,38 @@ def password_prompt():
     return " | ".join(reversed(texts)) or "no description" if field else None
 
 
+class PasswordField:
+    """Asks GNOME Shell a single question: is any password field visible? It searches its own tree, which takes
+    milliseconds; password_prompt() asks about every element separately and takes up to a second."""
+    A11Y = "org.a11y.atspi."
+    # Match rule: state SHOWING (bit 25) and role PASSWORD_TEXT (bit 40); nothing about attributes and interfaces.
+    RULE = ([1 << 25, 0], 1, {}, 1, [0, 1 << 8, 0, 0], 2, [], 1, False)
+
+    def __init__(self, Gio, GLib, session_bus):
+        self.V, self.bus = GLib.Variant, session_bus
+        address = session_bus.call_sync("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", None, None, 0, 2000, None)
+        F = Gio.DBusConnectionFlags
+        self.bus = Gio.DBusConnection.new_for_address_sync(
+            address.unpack()[0], F.AUTHENTICATION_CLIENT | F.MESSAGE_BUS_CONNECTION, None, None)
+        root = "/org/a11y/atspi/accessible/root"
+        for name, path in self.ask(self.A11Y + "Registry", root, self.A11Y + "Accessible", "GetChildren"):
+            try:
+                if self.ask(name, path, "org.freedesktop.DBus.Properties", "Get",
+                            self.V("(ss)", (self.A11Y + "Accessible", "Name"))) == "gnome-shell":
+                    self.shell = name, path
+                    return
+            except GLib.Error:
+                pass  # some other application does not answer
+        raise Error("cannot see into GNOME Shell")
+
+    def ask(self, name, path, interface, method, args=None):
+        return self.bus.call_sync(name, path, interface, method, args, None, 0, 1000, None).unpack()[0]
+
+    def visible(self):
+        return bool(self.ask(*self.shell, self.A11Y + "Collection", "GetMatches",
+                             self.V("((aiia{ss}iaiiasib)uib)", (self.RULE, 1, 1, True))))
+
+
 class Desktop:
     DEST, PATH = "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop"
     RD, SC = "org.freedesktop.portal.RemoteDesktop", "org.freedesktop.portal.ScreenCast"
@@ -132,6 +164,7 @@ class Desktop:
         self.Gio, self.GLib, self.Gst = Gio, GLib, Gst
         Gst.init(None)
         self.bus, self.n = Gio.bus_get_sync(Gio.BusType.SESSION), 0
+        self.last_input, self.field = 0, None
         threading.Thread(target=GLib.MainLoop().run, daemon=True).start()
 
     def call(self, interface, method, sig, *args):
@@ -212,25 +245,49 @@ class Desktop:
         gi.require_version("GstVideo", "1.0")
         from gi.repository import GstVideo
         self.check_stream()
-        time.sleep(0.25)  # let the result of the last command reach the picture
-        sample = self.pipe.get_by_name("s").get_property("last-sample")
-        sample = GstVideo.video_convert_sample(sample, self.Gst.Caps.from_string("video/x-raw,format=RGB"), 5 * self.Gst.SECOND)
+        self.rest()
+        sample, formats = self.sample(), {"BGRx": "BGRX", "BGRA": "BGRX", "RGBx": "RGBX", "RGBA": "RGBX", "RGB": "RGB"}
+        if sample.get_caps().get_structure(0).get_value("format") not in formats:
+            sample = GstVideo.video_convert_sample(sample, self.Gst.Caps.from_string("video/x-raw,format=RGB"), 5 * self.Gst.SECOND)
         c, b = sample.get_caps().get_structure(0), sample.get_buffer()
-        w, h = c.get_value("width"), c.get_value("height")
+        w, h, meta = c.get_value("width"), c.get_value("height"), GstVideo.buffer_get_video_meta(b)
         data = b.extract_dup(0, b.get_size())
-        img = Image.frombytes("RGB", (w, h), data, "raw", "RGB", len(data) // h)
+        img = Image.frombuffer("RGB", (w, h), data, "raw", formats[c.get_value("format")],
+                               meta.stride[0] if meta else len(data) // h, 1)
         if crop:
             x, y, cw, ch = crop
             k = w / self.w
             img = img.crop([round(n * k) for n in (x, y, x + cw, y + ch)])
         elif (w, h) != (self.w, self.h):
             img = img.resize((self.w, self.h), Image.LANCZOS)
-        img.save(file)
+        img.save(file, compress_level=1)
         return file
+
+    def sample(self):
+        return self.pipe.get_by_name("s").get_property("last-sample")
+
+    def wait(self, timeout):
+        """Until no new picture has come for 0.4 s: GNOME sends one only when something changes."""
+        self.check_stream()
+        now = since = time.monotonic()
+        end, last = now + min(timeout, 60), None
+        while now < end:
+            if (frame := self.sample().get_buffer().pts) != last:
+                last, since = frame, now
+            elif now - since >= 0.4:
+                return "the picture is still"
+            time.sleep(0.02)
+            now = time.monotonic()
+        return "the picture keeps changing"
+
+    def rest(self):
+        """Input is not confirmed by anyone. Before the next command let its result, such as a new window, appear."""
+        time.sleep(max(0, self.last_input + 0.25 - time.monotonic()))
 
     # --- hands ---
     def event(self, method, sig, *args):
         self.call(self.RD, method, f"(oa{{sv}}{sig})", self.session, {}, *args)
+        self.last_input = time.monotonic()
 
     def check(self, *points):
         for x, y in points:
@@ -242,22 +299,22 @@ class Desktop:
         # The portal rejects numbers above the logical size, so the rest of the way has to be relative.
         ax, ay = min(x, (self.w - 1) / self.scale), min(y, (self.h - 1) / self.scale)
         self.event("NotifyPointerMotionAbsolute", "udd", self.node, ax * self.scale, ay * self.scale)
-        time.sleep(0.012)
+        time.sleep(0.005)
         if (ax, ay) != (x, y):
             self.nudge(x - ax, y - ay)
 
     def nudge(self, dx, dy):
         self.event("NotifyPointerMotion", "dd", float(dx), float(dy))
-        time.sleep(0.012)
+        time.sleep(0.005)
 
     def button(self, code, down):
         self.event("NotifyPointerButton", "iu", code, down)
-        time.sleep(0.04)
+        time.sleep(0.015)
 
     def click(self, x, y, right=False, double=False):
         self.check((x, y))
         self.move(x, y)
-        time.sleep(0.08)
+        time.sleep(0.02)
         code = 273 if right else 272
         for _ in range(2 if double else 1):
             try:
@@ -274,19 +331,19 @@ class Desktop:
             raise Error("the number of wheel clicks must be 1 to 200")
         if at:
             self.hover(*at)
-            time.sleep(0.1)
+            time.sleep(0.02)
         axis, sign = DIRECTIONS[direction]
         for _ in range(count):
             self.event("NotifyPointerAxisDiscrete", "ui", axis, sign)
-            time.sleep(0.03)
+            time.sleep(0.01)
 
     def drag(self, a, b):
         self.check(a, b)
         self.move(*a)
-        time.sleep(0.1)
+        time.sleep(0.03)
         try:
             self.button(272, 1)
-            time.sleep(0.12)
+            time.sleep(0.05)
             n = max(10, min(60, max(abs(b[0] - a[0]), abs(b[1] - a[1])) // 8))
             for _ in range(n):
                 self.nudge((b[0] - a[0]) / n, (b[1] - a[1]) / n)
@@ -301,17 +358,18 @@ class Desktop:
             for c in codes:
                 held.append(c)
                 self.event(method, "iu", c, 1)
-                time.sleep(0.01)
         finally:
             for c in reversed(held):
                 self.event(method, "iu", c, 0)
-                time.sleep(0.01)
 
     def type(self, text):
         plan = plan_text(text)
         for i, char in enumerate(plan):
-            if i and i % 40 == 0:
+            if i and i % (10 if self.field else 40) == 0:
                 self.refuse_on_password(f"only {i} of {len(plan)} characters were typed")
+            if i and len(char) > 1 == len(plan[i - 1]):
+                # GNOME delivers composed characters by a shorter way than plain ones: at 10 ms they still overtook them.
+                time.sleep(0.05)
             for code, mods in char:
                 self.hold("NotifyKeyboardKeycode", [*mods, code])
 
@@ -328,10 +386,17 @@ class Desktop:
             plan.append([*(keysym(MODS[m.lower()]) for m in mods), keysym(KEYS.get(k.lower(), k))])
         for codes in plan:
             self.hold("NotifyKeyboardKeysym", codes)
-            time.sleep(0.05)
+            time.sleep(0.02)
 
     # --- password guard ---
     def password_prompt(self):
+        """None only when GNOME Shell says there is no password field. A yes or a failure means the thorough check."""
+        try:
+            self.field = self.field or PasswordField(self.Gio, self.GLib, self.bus)
+            if not self.field.visible():
+                return None
+        except (Error, self.GLib.Error):
+            self.field = None
         # A separate process, because libatspi must not share this process's main loop thread.
         o = subprocess.run([sys.executable, "-I", "-W", "ignore", str(ROOT / "bin/hands-desktop"), "_password"],
                            capture_output=True, text=True, timeout=10)

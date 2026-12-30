@@ -22,13 +22,17 @@ What an agent sees is in the shared files, so it stays the same on every operati
 
 ## hands: the virtual screen
 
-![hands talks to an application on Xvfb through XTest, AT-SPI and PIL](hands.svg)
+![hands talks to an application on Xvfb through XTest, AT-SPI and XGetImage](hands.svg)
 
 No daemon of ours runs between commands. The session state is in `$XDG_RUNTIME_DIR/hands/state.json`.
 
+- **It waits for the picture, not for a clock.** The X server reports every change (DAMAGE). A command ends once the application has drawn its answer and been still for a moment. If nothing changes, it soon gives up: after 0.15 s for a click.
+- **Launching waits longer.** The picture has to be still for 0.4 s. Browsers draw their window with pauses and throw away what they get in the meantime.
+- **Scrolling is reported late.** Chrome gives new positions of elements up to half a second after the picture. Only commands that read elements wait for that, and only right after scrolling.
+- **Elements answer only what is asked.** Name and state come first; role, text and position only for elements that need them. Each question is a message to the application.
 - **Clicking by name does not guess.** With several matches it lists them and fails. It refuses disabled and offscreen elements.
 - **GTK4 is special.** It reports inexact positions, so `hands` invokes the element's action instead of using the mouse. Where that is impossible, the caller has to give coordinates from a screenshot.
-- **Characters missing from the layout** are temporarily assigned to spare keys.
+- **Characters missing from the layout** are assigned to spare keys. Czech letters get theirs at `start`, before any application runs. Others are added while typing, with a pause, because applications have to learn the new keys first.
 - **It ends only its own processes**, recognised by PID and start time. A reused PID is never hit.
 
 ## hands-desktop: the real desktop
@@ -53,6 +57,8 @@ The tested desktop has 2560 × 1440 logical points and a 3840 × 2160 picture, a
 
 Sending key symbols lost some letters (ť, ň, ď) and produced wrong characters for `<` and `>`. The daemon now reads the active layout with `libxkbcommon`, sends key codes, and composes accents from dead keys. If any character cannot be typed, it types nothing.
 
+GNOME delivers composed characters by a shorter way than plain ones, so they overtook the letters before them. A pause of 10 ms was not enough, 20 ms was; the daemon waits 50 ms before a composed character that follows a plain one.
+
 ## Security
 
 ### Saved consent
@@ -63,10 +69,12 @@ Sending key symbols lost some letters (ť, ň, ď) and produced wrong characters
 
 ![Before every command the daemon checks for a password dialog and refuses if there is one](password-guard.svg)
 
-The daemon looks for a dialog with a password field in GNOME Shell's accessibility tree before every mouse or keyboard command, and again after every 40 typed characters. Limits:
+The daemon looks for a dialog with a password field in GNOME Shell's accessibility tree before every mouse or keyboard command, and again after every 10 typed characters.
+
+It asks GNOME Shell a single question, `GetMatches` for a visible password field, which took 4 ms instead of 950 ms on the tested desktop. Only a clear no is trusted. After a yes or an error it walks the whole tree, as before; while the quick question does not work, it checks after every 40 characters. Limits:
 
 - It does not recognise password fields on web pages or in ordinary applications.
-- A dialog that appears while typing can catch up to 40 characters.
+- A dialog that appears while typing can catch up to 10 characters, or 40 without the quick question.
 - The structure of the accessibility tree may change.
 
 ## Tests
@@ -75,9 +83,11 @@ The daemon looks for a dialog with a password field in GNOME Shell's accessibili
 
 `tests/check_desktop.py` opens a full-screen window that records the events that really reached it, and compares them with the commands.
 
+`tests/isolated_gnome.py` runs the same check in a second, headless GNOME Shell with its own D-Bus, PipeWire and home folder. It gives the consent itself and shows a password dialog of its own.
+
 ## Next steps
 
 1. Move to `libei` and drop the scale workaround.
-2. Try several monitors and scales of 100, 125 and 200 %.
+2. Try several monitors, and scales of 100, 125 and 200 % on a real desktop.
 3. Find elements by name on the real desktop too.
 4. Offer a stricter mode that asks for consent on every start.

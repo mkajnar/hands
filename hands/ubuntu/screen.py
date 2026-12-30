@@ -1,16 +1,18 @@
-"""The virtual screen on Ubuntu: Xvfb, XTest for the mouse and keyboard, AT-SPI for elements.
+"""The virtual screen on Ubuntu: Xvfb, XTest for the mouse and keyboard, DAMAGE for waiting, AT-SPI for elements.
 
-hands/screen.py uses: load, start, stop, status, run, look, elements, settle and Input.
+hands/screen.py uses: load, start, stop, status, run, look, elements and connect. Commands return the text to print.
 """
-import ctypes as C, json, os, shutil, signal, subprocess, time, warnings
+import ctypes as C, functools, json, os, select, shutil, signal, subprocess, time, warnings
 from pathlib import Path
-from hands import H, W, Error
+from hands import H, W, Error, png
 
 RT = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "hands"
 if _s := os.environ.get("HANDS_SESSION"):  # several independent screens side by side
     RT = RT.with_name("hands-session-" + "".join(c for c in _s if c.isalnum() or c in "-_"))
 STATE = RT / "state.json"
 DIRECTIONS = {"up": 4, "down": 5, "left": 6, "right": 7}  # X11 button numbers
+SCROLLED = RT / "scrolled"  # its time says when the content last moved
+CZECH = "áčďéěíňóřšťúůýž"  # missing from the default layout
 
 
 class Attributes(C.Structure):  # XWindowAttributes
@@ -19,6 +21,11 @@ class Attributes(C.Structure):  # XWindowAttributes
         ("planes", C.c_ulong), ("pixel", C.c_ulong), ("su", C.c_int), ("cmap", C.c_ulong), ("mi", C.c_int),
         ("map_state", C.c_int), ("m1", C.c_long), ("m2", C.c_long), ("m3", C.c_long),
         ("override", C.c_int), ("screen", C.c_void_p)]
+
+
+class Image(C.Structure):  # the beginning of XImage
+    _fields_ = [(n, C.c_int) for n in ("w", "h", "offset", "format")] + [("data", C.c_void_p)] + [
+        (n, C.c_int) for n in ("byte_order", "unit", "bit_order", "pad", "depth", "stride")]
 
 
 # ---------- session ----------
@@ -69,7 +76,6 @@ def spawn(cmd, env, log, **kw):
 
 
 def read_line(fd, what):
-    import select
     if not select.select([fd], [], [], 10)[0]:
         raise Error(f"{what} is not responding, see {RT}/log.txt")
     r = os.read(fd, 4096).decode().strip()
@@ -81,8 +87,7 @@ def read_line(fd, what):
 def start():
     if STATE.exists():
         try:
-            print("already running on", load()["display"])
-            return
+            return "already running on " + load()["display"]
         except Error:
             stop()
     (RT / "run").mkdir(parents=True, exist_ok=True)
@@ -110,11 +115,13 @@ def start():
                      stdout=subprocess.PIPE)
         processes.append(p)
         s["dbus"] = read_line(d.stdout.fileno(), "dbus-daemon")
+        # Czech letters get keys before any application starts, so typing them needs no waiting.
+        s["spare"] = connect(s).prepare(CZECH)
         save(s)
     except BaseException:
         terminate(processes)
         raise
-    print("running on", display)
+    return "running on " + display
 
 
 def terminate(processes):
@@ -132,78 +139,141 @@ def terminate(processes):
 
 def stop():
     if not STATE.exists():
-        print("nothing is running")
-        return
+        return "nothing is running"
     terminate(json.loads(STATE.read_text())["processes"])
     shutil.rmtree(RT, ignore_errors=True)
-    print("stopped")
+    return "stopped"
 
 
 def status():
     s = load()
-    print("display", s["display"])
-    for p in s["processes"]:
-        print("running" if alive(p) else "exited ", p["pid"], p["cmd"])
+    return "\n".join(["display " + s["display"], *(f"{'running' if alive(p) else 'exited '} {p['pid']} {p['cmd']}"
+                                                   for p in s["processes"])])
 
 
 def run(command):
     s = load()
     if not shutil.which(command[0]):
         raise Error(f"command not found: {command[0]}")
+    x = connect(s)
+    before = {w[0] for w in x.windows()}
     p, record = spawn(command, environment(s), RT / "log.txt")
     s["processes"].append(record)
     save(s)
-    try:
-        code = p.wait(1.5)
-    except subprocess.TimeoutExpired:
-        print("launched, pid", p.pid)
-        return
-    if code:
-        raise Error(f"the application exited at once with code {code}, see {RT}/log.txt")
-    print("the command has finished")
+    end = time.monotonic() + 5
+    while p.poll() is None:
+        if any(w[0] not in before for w in x.windows()):
+            # The first pause in drawing is not the end: a browser throws away what it gets before its first page.
+            x.settle(quiet=0.4, first=0.4, longest=1.5)
+            return f"launched, pid {p.pid}"
+        if time.monotonic() > end:
+            return f"launched, pid {p.pid}, no window yet"
+        time.sleep(0.02)
+    if p.returncode:
+        raise Error(f"the application exited at once with code {p.returncode}, see {RT}/log.txt")
+    return "the command has finished"
 
 
 # ---------- mouse and keyboard ----------
+def connect(s):
+    """One connection per command line, however many steps it has."""
+    x = _connect(s["display"], s["xauth"], s["processes"][0]["start"], tuple(s.get("spare", ())))
+    x.changed()  # what changed before this step is not an answer to it
+    return x
+
+
+@functools.lru_cache(1)
+def _connect(display, xauth, server, spare):
+    return Input(display, xauth, spare)
+
+
+# By default Xlib ends the process on any error, for example when a window closes just as we ask about it.
+# Every call that can fail returns its own failure instead.
+ignore_errors = C.CFUNCTYPE(C.c_int, C.c_void_p, C.c_void_p)(lambda display, error: 0)
+
+
 class Input:
-    def __init__(self, s):
-        os.environ["XAUTHORITY"] = s["xauth"]
-        self.x, self.t = C.CDLL("libX11.so.6"), C.CDLL("libXtst.so.6")
-        x, t, p, ul, i, u = self.x, self.t, C.c_void_p, C.c_ulong, C.c_int, C.c_uint
+    def __init__(self, display, xauth, spare=()):
+        os.environ["XAUTHORITY"] = xauth
+        self.x, self.t, self.dmg = C.CDLL("libX11.so.6"), C.CDLL("libXtst.so.6"), C.CDLL("libXdamage.so.1")
+        x, t, g, p, ul, i, u = self.x, self.t, self.dmg, C.c_void_p, C.c_ulong, C.c_int, C.c_uint
         for lib, name, res, args in [
-            (x, "XOpenDisplay", p, [C.c_char_p]), (x, "XSync", i, [p, i]), (x, "XCloseDisplay", i, [p]),
+            (x, "XOpenDisplay", p, [C.c_char_p]), (x, "XSync", i, [p, i]),
+            (x, "XConnectionNumber", i, [p]), (x, "XPending", i, [p]), (x, "XNextEvent", i, [p, p]),
             (x, "XkbKeycodeToKeysym", ul, [p, C.c_ubyte, i, i]), (x, "XStringToKeysym", ul, [C.c_char_p]),
             (x, "XDisplayKeycodes", i, [p, C.POINTER(i), C.POINTER(i)]),
             (x, "XDefaultRootWindow", ul, [p]), (x, "XFree", i, [p]),
+            (x, "XGetImage", C.POINTER(Image), [p, ul, i, i, u, u, ul, i]),
             (x, "XQueryTree", i, [p, ul, C.POINTER(ul), C.POINTER(ul), C.POINTER(C.POINTER(ul)), C.POINTER(u)]),
             (x, "XGetWindowAttributes", i, [p, ul, C.POINTER(Attributes)]), (x, "XRaiseWindow", i, [p, ul]),
             (x, "XGetInputFocus", i, [p, C.POINTER(ul), C.POINTER(i)]), (x, "XSetInputFocus", i, [p, ul, i, ul]),
             (x, "XChangeKeyboardMapping", i, [p, i, i, C.POINTER(ul), i]),
+            (g, "XDamageQueryExtension", i, [p, C.POINTER(i), C.POINTER(i)]),
+            (g, "XDamageCreate", ul, [p, ul, i]), (g, "XDamageSubtract", None, [p, ul, ul, ul]),
             (t, "XTestFakeKeyEvent", i, [p, u, i, ul]), (t, "XTestFakeButtonEvent", i, [p, u, i, ul]),
             (t, "XTestFakeMotionEvent", i, [p, i, i, i, ul])]:
             f = getattr(lib, name)
             f.restype, f.argtypes = res, args
-        self.d = x.XOpenDisplay(s["display"].encode())
+        x.XSetErrorHandler(ignore_errors)
+        self.d = x.XOpenDisplay(display.encode())
         if not self.d:
             raise Error("cannot connect to the virtual screen")
         a, b = i(), i()
+        self.root = x.XDefaultRootWindow(self.d)
+        if not g.XDamageQueryExtension(self.d, a, b):
+            raise Error("the virtual screen cannot report changes (no DAMAGE extension)")
+        self.damage = g.XDamageCreate(self.d, self.root, 3)  # 3: one event, then silence until XDamageSubtract
         x.XDisplayKeycodes(self.d, a, b)
-        self.map, self.spare = {}, []
+        self.map, self.spare = {}, list(spare)  # spare: keys whose letters may be replaced
         for kc in range(a.value, b.value + 1):
             syms = [x.XkbKeycodeToKeysym(self.d, kc, 0, l) for l in (0, 1)]
-            if not any(syms):
+            if not any(syms) and not spare:
                 self.spare.append(kc)
             for l, k in enumerate(syms):
                 if k:
                     self.map.setdefault(k, (kc, l))
 
-    def sync(self, wait=0.012):
+    def sync(self, wait=0.0):
         self.x.XSync(self.d, 0)
         time.sleep(wait)
+
+    def changed(self, wait=0.0):
+        """Whether the picture has changed since the last call, or does so within `wait` seconds."""
+        if not self.x.XPending(self.d):
+            select.select([self.x.XConnectionNumber(self.d)], [], [], wait)
+        n = self.x.XPending(self.d)
+        for _ in range(n):
+            self.x.XNextEvent(self.d, (C.c_long * 24)())
+        if n:
+            self.dmg.XDamageSubtract(self.d, self.damage, 0, 0)
+        return n > 0
+
+    def settle(self, quiet=0.05, first=0.15, longest=0.6):
+        """Wait until the application has drawn its answer: up to `first` seconds for the first change of the picture,
+        then until it has been still for `quiet` seconds. False if it was still changing after `longest`."""
+        now = time.monotonic()
+        end, still = now + longest, now + first
+        while now < still:
+            if now >= end:
+                return False
+            if self.changed(min(still, end) - now):
+                still = time.monotonic() + quiet
+            now = time.monotonic()
+        return True
+
+    def picture(self):
+        img = self.x.XGetImage(self.d, self.root, 0, 0, W, H, 0xFFFFFFFF, 2)
+        if not img:
+            raise Error("cannot read the virtual screen")
+        data = C.string_at(img.contents.data, img.contents.stride * H)  # 4 bytes per pixel at depth 24
+        self.x.XFree(img.contents.data)
+        self.x.XFree(img)
+        return data
 
     def windows(self):
         """Visible windows from bottom to top: (id, x, y, w, h, popup)."""
         r, parent, children, n = C.c_ulong(), C.c_ulong(), C.POINTER(C.c_ulong)(), C.c_uint()
-        self.x.XQueryTree(self.d, self.x.XDefaultRootWindow(self.d), r, parent, children, n)
+        self.x.XQueryTree(self.d, self.root, r, parent, children, n)
         ids = [children[i] for i in range(n.value)]
         if ids:
             self.x.XFree(children)
@@ -217,54 +287,67 @@ class Input:
     def focus(self):
         """There is no window manager here: if nothing has focus, give it to the top window."""
         f, rev = C.c_ulong(), C.c_int()
-        self.x.XGetInputFocus(self.d, f, rev)
-        if f.value > 1:
-            return
-        windows = [o for o in self.windows() if not o[5]]
-        if not windows:
-            raise Error("no window is open, the text would be lost")
-        self.x.XSetInputFocus(self.d, windows[-1][0], 1, 0)
-        self.sync(0.15)
-
-    def click(self, x, y, button=1, n=1):
-        self.t.XTestFakeMotionEvent(self.d, -1, x, y, 0)
-        self.sync(0.06)
-        for _ in range(n):
-            for down in (1, 0):
-                self.t.XTestFakeButtonEvent(self.d, button, down, 0)
-                self.sync(0.04)
+        for _ in range(5):
+            self.x.XGetInputFocus(self.d, f, rev)
+            if f.value > 1:
+                return
+            windows = [o for o in self.windows() if not o[5]]
+            if not windows:
+                raise Error("no window is open, the text would be lost")
+            self.x.XSetInputFocus(self.d, windows[-1][0], 1, 0)
+            self.sync(0.15)
+            self.settle(quiet=0.15, first=0.3, longest=1.5)  # until the application is ready, it throws keys away
+        raise Error("the window does not accept focus, the text would be lost")
 
     def move(self, x, y):
         self.t.XTestFakeMotionEvent(self.d, -1, x, y, 0)
-        self.sync()
+        self.sync(0.005)
+
+    def button(self, number, down):
+        self.t.XTestFakeButtonEvent(self.d, number, down, 0)
+        self.sync(0.01)
+
+    def click(self, x, y, button=1, n=1):
+        self.move(x, y)
+        self.sync(0.015)  # let the application notice what is under the pointer
+        for _ in range(n):
+            self.button(button, 1)
+            self.button(button, 0)
+        self.settle()
+
+    def hover(self, x, y):
+        self.move(max(x - 3, 0), y)  # two moves, so the application gets an event even if the pointer is already there
+        self.move(x, y)
+        self.settle()
 
     def wheel(self, x, y, direction, count):
-        button = DIRECTIONS[direction]
         self.move(x, y)
-        self.sync(0.1)
+        self.sync(0.015)
         for _ in range(count):
-            self.t.XTestFakeButtonEvent(self.d, button, 1, 0)
-            self.t.XTestFakeButtonEvent(self.d, button, 0, 0)
-            self.sync(0.03)
+            self.button(DIRECTIONS[direction], 1)
+            self.button(DIRECTIONS[direction], 0)
+        self.settle(quiet=0.12, longest=2)  # smooth scrolling
+        SCROLLED.touch()
 
     def drag(self, a, b):
         self.move(*a)
-        self.sync(0.1)
-        self.t.XTestFakeButtonEvent(self.d, 1, 1, 0)
+        self.sync(0.02)
+        self.button(1, 1)
         try:
-            self.sync(0.15)
+            self.sync(0.05)
             # Move smoothly: applications start a drag only past a threshold and rely on the events in between.
             steps = max(10, min(60, max(abs(b[0] - a[0]), abs(b[1] - a[1])) // 8))
             for i in range(1, steps + 1):
                 self.move(*(round(p + (q - p) * i / steps) for p, q in zip(a, b)))
-            self.sync(0.2)
+            self.settle()  # the target reacts before the drop
         finally:
-            self.t.XTestFakeButtonEvent(self.d, 1, 0, 0)
-            self.sync(0.1)
+            self.button(1, 0)
+        self.settle()
+        SCROLLED.touch()
 
     def _key(self, kc, down):
         self.t.XTestFakeKeyEvent(self.d, kc, down, 0)
-        self.sync()
+        self.x.XSync(self.d, 0)
 
     def _sym(self, name):
         return self.x.XStringToKeysym(name.encode())
@@ -282,52 +365,61 @@ class Input:
         for k in reversed(held):
             self._key(k, 0)
 
-    def _remap(self, kc, sym):
-        self.x.XChangeKeyboardMapping(self.d, kc, 2, (C.c_ulong * 2)(sym, sym), 1)
+    def _remap(self, kc, *pair):
+        for k in [k for k, v in self.map.items() if v[0] == kc]:
+            del self.map[k]
+        self.x.XChangeKeyboardMapping(self.d, kc, 2, (C.c_ulong * 2)(*pair), 1)
+        self.map.update({k: (kc, l) for l, k in reversed([*enumerate(pair)])})
+
+    def prepare(self, letters):
+        """Give letters missing from the layout their own keys, capitals with Shift. Returns the keys that may be replaced."""
+        for c, kc in zip(letters, self.spare):
+            self._remap(kc, keysym(c), keysym(c.upper()))
+        self.sync()
+        return self.spare
 
     def type(self, text):
         self.focus()
-
-        def sym(c):
-            if c in "\n\t":
-                return self._sym("Return" if c == "\n" else "Tab")
-            o = ord(c)
-            if o < 32 or o == 127:
-                raise Error(f"cannot type control character {o}")
-            return o if o < 0x100 else 0x1000000 + o
-        syms = [sym(c) for c in text]
+        syms = [self._sym({"\n": "Return", "\t": "Tab"}[c]) if c in "\n\t" else keysym(c) for c in text]
         i = 0
         while i < len(syms):
-            # Take the longest run whose missing characters fit on the spare keys.
-            new, j = [], i
+            # Take the longest run whose extra letters all fit on the spare keys at once.
+            extra, j = {}, i
             while j < len(syms):
-                if syms[j] not in self.map and syms[j] not in new:
-                    if len(new) == len(self.spare):
+                k = syms[j]
+                if k not in self.map or self.map[k][0] in self.spare:
+                    if k not in extra and len(extra) == len(self.spare):
                         break
-                    new.append(syms[j])
+                    extra[k] = self.map.get(k)
                 j += 1
-            borrowed = dict(zip(new, self.spare))
-            try:
-                for k, kc in borrowed.items():
-                    self._remap(kc, k)
-                    self.map[k] = (kc, 0)
-                if borrowed:
-                    self.sync(0.3)
-                for k in syms[i:j]:
-                    self.press(k)
-            finally:
-                if borrowed:
-                    self.sync(0.3)
-                    for k, kc in borrowed.items():
-                        self._remap(kc, 0)
-                        del self.map[k]
-                    self.sync(0.1)
+            new = [k for k, key in extra.items() if not key]
+            if new:
+                # An application looks a key up when it gets to it: let it finish the old ones first, then learn the new.
+                self.sync(0.3)
+                used = {key[0] for key in extra.values() if key}
+                for k, kc in zip(new, [kc for kc in self.spare if kc not in used]):
+                    self._remap(kc, k, k)
+                self.sync(0.3)
+            for k in syms[i:j]:
+                self.press(k)
+                # No application has lost a key even without this, but LibreOffice then drew nothing for over a second.
+                time.sleep(0.002)
             i = j
+        self.settle(quiet=0.1, first=1, longest=2)
 
     KEYS = {"enter": "Return", "esc": "Escape", "space": "space", "tab": "Tab", "backspace": "BackSpace",
             "delete": "Delete", "up": "Up", "down": "Down", "left": "Left", "right": "Right", "home": "Home",
             "end": "End", "pageup": "Prior", "pagedown": "Next", "plus": "plus"}
+    SCROLLING = {"space", "tab", "up", "down", "left", "right", "home", "end", "pageup", "pagedown"}
     MODS = {"ctrl": "Control_L", "shift": "Shift_L", "alt": "Alt_L", "super": "Super_L"}
+
+    def keys(self, shortcuts):
+        for k in shortcuts:
+            self.shortcut(k)
+            self.sync(0.012)
+        self.settle()
+        if any(k.lower().split("+")[-1] in self.SCROLLING for k in shortcuts):
+            SCROLLED.touch()
 
     def shortcut(self, text):
         *mods, key = text.split("+")
@@ -342,14 +434,31 @@ class Input:
         self.press(sym, [self._sym(self.MODS[m.lower()]) for m in mods])
 
 
+def keysym(c):
+    o = ord(c)
+    if o < 32 or o == 127:
+        raise Error(f"cannot type control character {o}")
+    return o if o < 0x100 else 0x1000000 + o
+
+
 # ---------- eyes ----------
 def look(file):
     s = load()
-    os.environ["XAUTHORITY"] = s["xauth"]
-    from PIL import ImageGrab
     target = Path(file or RT / "screenshot.png").absolute()
-    ImageGrab.grab(xdisplay=s["display"]).save(target)
-    print(target)
+    target.write_bytes(png(W, H, connect(s).picture()))
+    return target
+
+
+class Element(dict):
+    """What the application said about one element. The rest is asked for only when somebody wants to know it."""
+
+    def __missing__(self, key):
+        try:
+            value = self.ask[key]()
+        except self.gone:  # the element has disappeared meanwhile
+            value = {"x": 0, "y": 0, "w": 0, "h": 0, "action": None}.get(key, "")
+        self.update(value if type(value) is dict else {key: value})
+        return self[key]
 
 
 def elements(s):
@@ -361,7 +470,9 @@ def elements(s):
     from gi.repository import Atspi, GLib
     Atspi.init()
     Atspi.set_timeout(1500, 3000)
-    S, CT, out, windows = Atspi.StateType, Atspi.CoordType, [], Input(s).windows()
+    S, CT, out, windows = Atspi.StateType, Atspi.CoordType, [], connect(s).windows()
+    if SCROLLED.exists():  # browsers report new positions up to half a second after the picture
+        time.sleep(min(max(SCROLLED.stat().st_mtime + 0.6 - time.time(), 0), 0.6))
 
     def action(o):
         if o.get_action_iface():
@@ -369,29 +480,40 @@ def elements(s):
                 if Atspi.Action.get_action_name(o, i) in ("click", "press", "activate"):
                     return lambda: Atspi.Action.do_action(o, i)
 
+    def text(o, role):
+        if not o.get_text_iface() or role == "password text":
+            return ""
+        n = Atspi.Text.get_character_count(o)
+        return Atspi.Text.get_text(o, 0, min(300, n)).replace("\ufffc", "").strip() if n else ""
+
+    def place(o, gtk4):
+        b = o.get_extents(CT.WINDOW if gtk4 else CT.SCREEN)
+        return dict(x=b.x, y=b.y, w=b.width, h=b.height)
+
     def walk(o, app, gtk4, offset, parent, depth):
         if o is None or depth > 60 or len(out) > 5000:
             return
         try:
-            st, role = o.get_state_set(), o.get_role_name()
             if depth > 0:
-                if not st.contains(S.SHOWING) and role not in ("frame", "window", "dialog"):
+                st = o.get_state_set()
+                if not st.contains(S.SHOWING) and o.get_role_name() not in ("frame", "window", "dialog"):
                     return
-                b = o.get_extents(CT.WINDOW if gtk4 else CT.SCREEN)
+                e = Element(app=app, name=(o.get_name() or "").replace("\ufffc", "").strip(),
+                            enabled=st.contains(S.SENSITIVE), gtk4=gtk4, parent=parent)
+                e.gone, e.ask = GLib.Error, {"role": o.get_role_name, "action": lambda: action(o),
+                                             "text": lambda: text(o, e["role"])}
                 if gtk4:
                     # GTK4 only knows positions relative to the window (and slightly off); match the window by size.
+                    b = place(o, gtk4)
                     for _, x, y, w, h, popup in reversed(windows):
-                        if (w, h) == (b.width, b.height) and (popup or role in ("frame", "window", "dialog")):
-                            offset = (x - b.x, y - b.y)
+                        if (w, h) == (b["w"], b["h"]) and (popup or e["role"] in ("frame", "window", "dialog")):
+                            offset = (x - b["x"], y - b["y"])
                             break
-                text = ""
-                if o.get_text_iface() and role != "password text":
-                    text = Atspi.Text.get_text(o, 0, min(300, Atspi.Text.get_character_count(o)))
-                out.append(dict(app=app, role=role, name=(o.get_name() or "").replace("\ufffc", "").strip(),
-                                text=text.replace("\ufffc", "").strip(),
-                                x=b.x + offset[0], y=b.y + offset[1], w=b.width, h=b.height,
-                                enabled=st.contains(S.SENSITIVE), action=action(o), gtk4=gtk4, parent=parent))
-                parent = out[-1]
+                    e.update(b, x=b["x"] + offset[0], y=b["y"] + offset[1])
+                else:
+                    e.ask.update(dict.fromkeys("xywh", lambda: place(o, gtk4)))
+                out.append(e)
+                parent = e
             children = [o.get_child_at_index(i) for i in range(min(o.get_child_count(), 500))]
         except GLib.Error:
             return
@@ -407,16 +529,3 @@ def elements(s):
         gtk4 = o.get_toolkit_name() == "GTK" and (o.get_toolkit_version() or "").startswith("4")
         walk(o, name, gtk4, (0, 0), None, 0)
     return out
-
-
-def settle(s):
-    """Wait for smooth scrolling to end. Browsers also report new element positions with a delay."""
-    from PIL import ImageGrab
-    os.environ["XAUTHORITY"] = s["xauth"]
-    end, last, still = time.time() + 2, None, 0
-    while time.time() < end and still < 3:
-        now = ImageGrab.grab(xdisplay=s["display"]).tobytes()
-        still = still + 1 if now == last else 0
-        last = now
-        time.sleep(0.06)
-    time.sleep(0.6)

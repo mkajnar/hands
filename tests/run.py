@@ -4,7 +4,7 @@ import subprocess, sys, unittest
 from pathlib import Path
 
 DIR = Path(__file__).resolve().parent
-GROUPS = {"Chrome": 4, "ChromeModal": 1, "Blender": 3}
+GROUPS = {"Chrome": 6, "ChromeModal": 1, "Blender": 5}
 
 
 def flatten(s):

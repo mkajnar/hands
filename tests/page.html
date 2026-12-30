@@ -23,7 +23,7 @@ body{font:15px sans-serif;margin:0 90px 0 16px}section{min-height:430px;border-t
 <p><label><input type=checkbox name=terms required> I accept the terms</label></p><button id=send disabled>Submit form</button></form></section>
 <script>
 const q=new URLSearchParams(location.search),S={test:q.get('t'),untrusted:0,clicks:[]};
-const $=i=>document.getElementById(i),report=()=>fetch('/state',{method:'POST',body:JSON.stringify(S)});
+const $=i=>document.getElementById(i),report=()=>{S.order=(S.order||0)+1;fetch('/state',{method:'POST',body:JSON.stringify(S)})};
 for(const t of['click','keydown','pointerdown','drop'])addEventListener(t,e=>{if(!e.isTrusted)S.untrusted++},true);
 if(q.has('modal')){consentbox.showModal();ok.onclick=()=>{consentbox.close();S.consent=true;report()}}
 order.onclick=()=>{S.clicks.push('order');report()};

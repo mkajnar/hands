@@ -1,10 +1,10 @@
 """A difficult page in Chrome. The truth comes from a server the page reports its state to, not from the tool itself."""
-import http.server, json, re, threading, time, unittest
+import http.server, json, os, re, threading, time, unittest
 from pathlib import Path
 from common import OnScreen
 
 PAGE = (Path(__file__).parent / "page.html").read_bytes()
-states = {}
+states, lock = {}, threading.Lock()
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -17,7 +17,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         d = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        states[d["test"]] = d
+        with lock:  # reports sent right after each other can overtake one another
+            if d["order"] > states.get(d["test"], {}).get("order", 0):
+                states[d["test"]] = d
         self.send_response(204)
         self.end_headers()
 
@@ -151,12 +153,54 @@ class Chrome(OnScreen):
         self.hands("click", "Submit form")
         self.expect("form", {"mail": "test@example.com", "region": "Zlínský", "terms": "on"})
 
+    def elements(self):
+        """Without the tab: Chrome adds memory usage to its name whenever it likes."""
+        return [l for l in self.hands("find").splitlines() if "  page tab " not in l]
+
     def test_positions_are_valid_right_after_scrolling(self):
         for direction, count in (("down", 7), ("down", 5), ("up", 4), ("down", 9)):
             self.hands("scroll", direction, count, "--at", "1235,500")
-            at_once = self.hands("find")
+            at_once = self.elements()
             time.sleep(1.2)
-            self.assertEqual(at_once, self.hands("find"), "the tool reported stale positions")
+            self.assertEqual(at_once, self.elements(), "the tool reported stale positions")
+
+    def test_several_steps_in_one_call(self):
+        out = self.hands("click", "Search birds", "--role", "combo box", "--then", "type", "žlu", "--then", "wait", "Žluva hajní",
+                         "--then", "key", "down", "down", "enter")
+        self.assertIn("Žluva hajní", out)
+        self.expect("bird", "Žluva hajní")
+        # A mistake in any step is found before the first one runs.
+        self.assertIn("invalid choice", self.hands("click", "Order now", "--then", "clik", "x", ok=False))
+        self.assertEqual(self.s["clicks"], [])
+        # A step that fails stops the rest.
+        out = self.hands("click", "Order now", "--then", "click", "Nonexistent", "--then", "click", "Order now", ok=False)
+        self.assertIn("step 2 of 3", out)
+        self.expect("clicks", ["order"])
+
+    def test_waiting(self):
+        self.hands("click", "Search birds", "--role", "combo box", "--then", "type", "čáp", "--then", "wait", "Čáp bílý")
+        self.assertIn("is not visible after 0.5 s", self.hands("wait", "Nonexistent", "--timeout", 0.5, ok=False))
+        self.assertIn("gone", self.hands("wait", "Nonexistent", "--gone"))
+        self.assertIn("still", self.hands("wait"))
+
+    def test_picture_is_the_whole_output(self):
+        import base64, io
+        from PIL import Image, ImageGrab
+        out = self.hands("hover", "700,300", "--then", "look", "-")
+        self.assertRegex(out, r"^data:image/png;base64,[A-Za-z0-9+/=]+\n$")
+        with Image.open(io.BytesIO(base64.b64decode(out.split(",")[1]))) as i:
+            self.assertEqual((i.size, i.mode), ((1280, 800), "RGB"))
+            # An independent program has to see the same colours.
+            s = json.loads(next(Path(os.environ["XDG_RUNTIME_DIR"]).glob(f"hands-session-{self.env['HANDS_SESSION']}/state.json")).read_text())
+            os.environ["XAUTHORITY"] = s["xauth"]
+            self.assertEqual(i.tobytes(), ImageGrab.grab(xdisplay=s["display"]).convert("RGB").tobytes())
+
+    def test_typing_in_many_alphabets(self):
+        x, y, *_ = self.scroll_to("Text editor")[0]
+        # More different letters than there are spare keys, then Czech again.
+        for text in ("Příliš žluťoučký KŮŇ", "Съешь ещё этих мягких французских булок", "Ξεσκεπάζω την ψυχοφθόρα", "漢字かな 😀 €„“", "Ďábelské ÓDY ěščřžýáíéůúťň"):
+            self.hands("click", x, y, "--then", "key", "ctrl+a", "delete", "--then", "type", text)
+            self.expect("editor", text)
 
     def test_offscreen_element_is_refused(self):
         self.hands("click", "Submit form", ok=False)

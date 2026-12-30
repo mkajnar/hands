@@ -11,14 +11,14 @@ Eyes, a mouse and a keyboard for AI agents on Ubuntu. Hands controls any applica
 
 Both commands are plain Python. Neither contains a model or makes decisions: the agent looks at a screenshot, decides, and sends the next command.
 
-> **Status: working prototype.** It has been tried on one computer only. There, all 17 tests of `hands` and all 17 checks of `hands-desktop` pass. Read [Security](#security) before you connect it to a real desktop.
+> **Status: working prototype.** It has been tried on one computer only. There, all 22 tests of `hands` and all 18 checks of `hands-desktop` pass. Read [Security](#security) before you connect it to a real desktop.
 
 ## Install
 
 Hands is developed on Ubuntu 26.04 with GNOME on Wayland.
 
 ```sh
-sudo apt install xvfb xauth python3-gi python3-pil gir1.2-atspi-2.0 gir1.2-gstreamer-1.0 \
+sudo apt install xvfb xauth libxtst6 libxdamage1 python3-gi python3-pil gir1.2-atspi-2.0 gir1.2-gstreamer-1.0 \
     gir1.2-gst-plugins-base-1.0 gstreamer1.0-pipewire gstreamer1.0-plugins-base
 ./install.sh
 ```
@@ -39,15 +39,28 @@ hands stop
 | Command | Meaning |
 |---|---|
 | `run COMMAND [ARG...]` | launch an application |
-| `look [FILE]` | save a screenshot |
+| `look [FILE]` | save a screenshot; `look -` prints it as a data URI |
 | `find [TEXT] [--all]` | list elements by name |
 | `click NAME` or `click X Y` | click; `--double`, `--right`, `--role ROLE` |
 | `scroll DIRECTION [N] [--at PLACE]` | turn the mouse wheel |
 | `hover PLACE`, `drag FROM TO` | move the pointer, drag |
 | `type TEXT [--enter]`, `key ctrl+s ...` | type text, press shortcuts |
+| `wait [TEXT] [--gone]` | wait until TEXT is visible or gone; without TEXT until the picture is still |
 | `start`, `status`, `stop` | manage the screen |
 
 `PLACE` is an element name or `x,y`. Set `HANDS_SESSION=name` to run several screens side by side.
+
+### Several steps in one call
+
+For an agent, the slowest part is its own turn between two commands. Join steps with `--then` to save those turns:
+
+```sh
+hands click Search --then type "blue tit" --enter --then wait Results --then look -
+```
+
+All steps are checked before the first one runs. If a step fails, the rest is skipped and the output says which one it was. `look -` has to be last: Claude Code shows the picture to the model directly, without opening a file.
+
+Commands need no pauses between them: `hands` returns once the application has drawn its first answer. For anything that arrives later, such as a page from the network, use `wait`.
 
 ## Use the real desktop
 
@@ -59,7 +72,7 @@ hands-desktop type "Hello"
 hands-desktop stop
 ```
 
-On the first start GNOME asks for consent. The other commands match `hands`, except that places are always coordinates in the screenshot and there is no `run` or `find`. `look --crop X,Y,W,H` saves a detail in full resolution.
+On the first start GNOME asks for consent. The other commands match `hands`, including `--then`, `wait` and `look -`, except that places are always coordinates in the screenshot and there is no `run` or `find`, and `wait` takes no text. `look --crop X,Y,W,H` saves a detail in full resolution.
 
 ## Security
 
@@ -74,11 +87,13 @@ The details and limits are in [docs/DESIGN.md](docs/DESIGN.md#security).
 ## Test
 
 ```sh
-tests/run.py            # 12 tests in Chrome, 5 in Blender, all on virtual screens
+tests/run.py            # 16 tests in Chrome, 5 in Blender, 1 of launching, all on virtual screens
 tests/run.py Chrome     # only some of them
 ```
 
 The Chrome tests need `google-chrome`. The Blender tests are skipped if Blender is not installed.
+
+`tests/isolated_gnome.py [SCALE]` checks `hands-desktop` in a separate GNOME without a window: about 25 seconds, no consent, nothing on your desktop. It also needs `gir1.2-gcr-4`.
 
 The check of the real desktop covers the screen for about 20 seconds and opens a password dialog on purpose. Do not move the mouse and **do not enter the password**; the dialog closes by itself.
 
@@ -90,7 +105,7 @@ bin/hands-desktop stop
 
 ## Known limits
 
-- Only GNOME, one monitor, 150 % scale and a Czech keyboard layout have been tried.
+- Only GNOME, one monitor and a Czech keyboard layout have been tried. Scales of 100, 125 and 200 % have been tried only in the separate GNOME.
 - `hands` has a fixed 1280 × 800 screen and renders on the CPU, so 3D applications are slow.
 - `hands-desktop` types only characters available on the active keyboard layout, including accents made with dead keys. It refuses the whole text otherwise, for example with emoji.
 - `hands-desktop` ignores Caps Lock and shares the mouse and keyboard with the user.
