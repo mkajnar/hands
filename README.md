@@ -13,7 +13,7 @@ Eyes, a mouse and a keyboard for AI agents on Ubuntu. Hands controls any applica
 
 Both commands are plain Python. Neither contains a model or makes decisions: the agent looks at a screenshot, decides, and sends the next command.
 
-> **Private by design: with a local model, nothing leaves your computer.** Hands itself sends nothing anywhere. Give it a model that runs on your own machine and the screenshots stay there too. See [Local models](#local-models).
+> **Private by design: with a local model, nothing leaves your computer.** Hands itself sends nothing anywhere. Give it a model that runs on your own machine and the screenshots stay there too. **The best choices are [Strata and Basalt](#local-models).**
 
 > **Status: working prototype.** It has been tried on one computer only. There, all 22 tests of `hands` and all 18 checks of `hands-desktop` pass. Read [Security](#security) before you connect it to a real desktop.
 
@@ -120,17 +120,30 @@ Claude Code reads only the copy in `~/.claude/skills`, so repeat this after ever
 
 ## Local models
 
-**This is the biggest advantage of Hands for private work: the tool and the model can both run on your computer, so nobody else sees your screen.** The model has to read images and call tools. By their publishers' descriptions, these do:
+**This is the biggest advantage of Hands for private work: the tool and the model can both run on your computer, so nobody else sees your screen.**
 
-| Model | In LM Studio | Memory, at least | Licence |
-|---|---|---|---|
-| **[Qwen4 35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)**, the first choice | [`qwen/qwen4-35b-a3b`](https://lmstudio.ai/models/qwen/qwen4-35b-a3b) | 22 GB | Apache 2.0 |
-| **[Mistral 5 Nano](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)**, for powerful machines | [`mistralai/mistral-5-nano-preview`](https://lmstudio.ai/models/mistralai/mistral-5-nano-preview) | 55 GB | Mistral's own, with limits for large companies |
-| [GLM-4.6V-Flash](https://huggingface.co/zai-org/GLM-4.6V-Flash) | [`zai-org/glm-4.6v-flash`](https://lmstudio.ai/models/zai-org/glm-4.6v-flash) | 8 GB | MIT |
-| [Gemma 4 12B](https://huggingface.co/google/gemma-4-12B-it) | [`google/gemma-4-12b`](https://lmstudio.ai/models/google/gemma-4-12b) | 7 GB | Apache 2.0 |
-| [Qwen3-VL 8B](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | [`qwen/qwen3-vl-8b`](https://lmstudio.ai/models/qwen/qwen3-vl-8b) | 6 GB | Apache 2.0 |
+### Best choices: Strata and Basalt
 
-- **Use [LM Studio](https://lmstudio.ai), not Ollama.** As of 30 December 2026, Mistral 5 Nano from Ollama accepts text only, so it cannot see screenshots. Ollama also offers models marked `cloud`, and those do not run on your computer.
+**[Strata](https://github.com/Niko1221/Strata)** and **[Basalt](https://github.com/jesdga95/basalt)** run large models on an ordinary computer: what does not fit on the graphics card stays in RAM. Both are open source (MIT), run on Ubuntu, offer the OpenAI and Anthropic APIs, and by default listen only on your computer.
+
+| Program | Graphics card | Good to know |
+|---|---|---|
+| **Strata** | NVIDIA, AMD or Intel | An app with an installer. It has no telemetry, and once the model is downloaded it works without the internet. To read images it needs the extra Vision file |
+| **Basalt** | only NVIDIA Blackwell, such as the RTX 50 series | One file holds the whole model, including the part that reads images. Turn that part on with `--vision dynamic` |
+
+### Which model
+
+The model has to read images and call tools. By their publishers' descriptions, these do:
+
+| Model | Strata | Basalt | LM Studio | Licence |
+|---|---|---|---|---|
+| **[Qwen4 35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)**, the first choice | [card from 6 GB](https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata) | [card from 16 GB](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) | [22 GB of memory](https://lmstudio.ai/models/qwen/qwen4-35b-a3b) | Apache 2.0 |
+| **[Mistral 5 Nano](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)**, for powerful machines | [card from 8 GB, 40 GB together with RAM](https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata) | [card with 32 GB and about 60 GB of RAM](https://huggingface.co/jesdga/Mistral-5-Nano-Basalt) | [55 GB of memory](https://lmstudio.ai/models/mistralai/mistral-5-nano-preview) | Mistral's own, with limits for large companies |
+| [GLM-4.6V-Flash](https://huggingface.co/zai-org/GLM-4.6V-Flash) | – | – | [8 GB of memory](https://lmstudio.ai/models/zai-org/glm-4.6v-flash) | MIT |
+| [Gemma 4 12B](https://huggingface.co/google/gemma-4-12B-it) | – | – | [7 GB of memory](https://lmstudio.ai/models/google/gemma-4-12b) | Apache 2.0 |
+| [Qwen3-VL 8B](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | – | – | [6 GB of memory](https://lmstudio.ai/models/qwen/qwen3-vl-8b) | Apache 2.0 |
+
+- **For the small models use [LM Studio](https://lmstudio.ai), not Ollama.** As of 30 December 2026, Mistral 5 Nano from Ollama accepts text only, so it cannot see screenshots. Ollama also offers models marked `cloud`, and those do not run on your computer.
 - **The whole agent has to be local.** Web search or another online tool can still send data out.
 - **Not tried with Hands yet.** So far Hands has been used with Claude Code. Start with a simple task on the virtual screen.
 
