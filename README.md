@@ -13,6 +13,33 @@ Both commands are plain Python. Neither contains a model or makes decisions: the
 
 > **Status: working prototype.** It has been tried on one computer only. There, all 22 tests of `hands` and all 18 checks of `hands-desktop` pass. Read [Security](#security) before you connect it to a real desktop.
 
+## What is new
+
+### 30 December 2026: faster, and several steps in one call
+
+The same task, filling in a form in Chrome and taking a screenshot, now takes **0.85 s instead of 4.5 s**, and the agent needs **one call instead of six**.
+
+- **Several steps in one call.** [`--then`](#several-steps-in-one-call) joins commands, `wait` waits for a text or a still picture, and `look -` shows the screenshot to the agent directly.
+- **Waiting for the picture, not for a clock.** `hands` watches the screen and continues once the application has drawn its answer. Before, it waited for a fixed time.
+- **A faster password check.** `hands-desktop` looks for a password dialog before every mouse or keyboard command. That took 950 ms on the tested desktop, now it takes 4 ms.
+- **A stricter password check.** While typing it looks after every 10 characters instead of 40, so less text can end up in a password dialog.
+- **A skill for Claude Code.** It teaches the agent to use all of this, see [Use from Claude Code](#use-from-claude-code).
+- **More tests.** `hands` has 22 instead of 17, and `hands-desktop` can be checked [without touching your desktop](#test).
+
+| Command | Before | Now |
+|---|---|---|
+| `hands type`, 50 characters | 1280 ms | 267 ms |
+| `hands type`, 20 Czech characters | 1247 ms | 200 ms |
+| `hands scroll` | 1262 ms | 383 ms |
+| `hands click NAME` | 273 ms | 202 ms |
+| `hands key` | 97 ms | 210 ms |
+| `hands hover` | 172 ms | 208 ms |
+| `hands-desktop look` | 582 ms | 203 ms |
+| `hands-desktop type`, 40 characters | 1059 ms | 328 ms |
+| `hands-desktop drag` | 1482 ms | 920 ms |
+
+`key` and `hover` are slower on purpose: they now wait for the application to answer. All times are medians from one computer. Those of `hands-desktop` come from a separate GNOME, where the password check was already fast, so they do not include that improvement.
+
 ## Install
 
 Hands is developed on Ubuntu 26.04 with GNOME on Wayland.
