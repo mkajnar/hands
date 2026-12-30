@@ -74,6 +74,17 @@ hands-desktop stop
 
 On the first start GNOME asks for consent. The other commands match `hands`, including `--then`, `wait` and `look -`, except that places are always coordinates in the screenshot and there is no `run` or `find`, and `wait` takes no text. `look --crop X,Y,W,H` saves a detail in full resolution.
 
+## Use from Claude Code
+
+`skills/hands` is a skill in Czech that teaches Claude Code when and how to use both commands. It expects this repository in `~/src/hands`.
+
+```sh
+mkdir -p ~/.claude/skills
+cp -r skills/hands ~/.claude/skills/
+```
+
+Claude Code reads only the copy in `~/.claude/skills`, so repeat this after every change of the skill.
+
 ## Security
 
 - **Consent is saved.** GNOME returns a token stored in `~/.local/state/hands/desktop.token` (mode 0600), and the next start connects without a dialog. Any program running under the same account can use the token or the daemon's socket. Delete the token to withdraw consent.
