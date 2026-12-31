@@ -23,6 +23,10 @@ Both commands are plain Python. Neither contains a model or makes decisions: the
 
 Both commands also run on [Windows 11](#windows-11), with nothing but Python. There `hands` has a separate screen of 2560 × 1440, where an arrow shows you the agent's mouse.
 
+**[See the demo with Blender](examples/blender-football/README.md):** `hands` opens Blender on the separate screen and builds a scene with a bouncing football in about 20 seconds. [Watch the video](docs/blender-football.mp4) (31 s).
+
+[![Hands builds a scene with a bouncing football in Blender](docs/blender-football.gif)](examples/blender-football/README.md)
+
 ### 30 December 2026: faster, and several steps in one call
 
 The same task, filling in a form in Chrome and taking a screenshot, now takes **0.85 s instead of 4.5 s**, and the agent needs **one call instead of six**.

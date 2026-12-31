@@ -23,6 +23,10 @@ Oba příkazy jsou čistý Python. Neobsahují žádný model a nic nerozhodují
 
 Oba příkazy běží i na [Windows 11](#windows-11), jen s Pythonem. `hands` tam má oddělenou obrazovku 2560 × 1440 a ukazuje na ní šipkou, kde je myš agenta.
 
+**[Podívej se na ukázku s Blenderem](examples/blender-football/README.cs.md):** `hands` otevře na oddělené obrazovce Blender a asi za 20 sekund v něm postaví scénu s poskakujícím fotbalovým míčem. [Přehraj si video](docs/blender-football.mp4) (31 s).
+
+[![Hands staví v Blenderu scénu s poskakujícím fotbalovým míčem](docs/blender-football.gif)](examples/blender-football/README.cs.md)
+
 ### 30. prosince 2026: rychlejší a víc kroků v jednom volání
 
 Stejný úkol, vyplnění formuláře v Chromu a pořízení snímku, teď trvá **0,85 s místo 4,5 s** a agent potřebuje **jedno volání místo šesti**.
