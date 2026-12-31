@@ -27,6 +27,10 @@ Oba příkazy běží i na [Windows 11](#windows-11), jen s Pythonem. `hands` ta
 
 [![Hands staví v Blenderu scénu s poskakujícím fotbalovým míčem](docs/blender-football.gif)](examples/blender-football/README.cs.md)
 
+**[Druhá ukázka, Volavka](examples/blender-volavka/README.cs.md):** agent podle hlasového zadání postavil v Blenderu průlet stíhačky zřícenými stavbami. [Přehraj si nebo stáhni video](https://volavka.mikesoft.cz) (10 s).
+
+[![Volavka prolétá kolem výbuchu](docs/blender-volavka.jpg)](examples/blender-volavka/README.cs.md)
+
 ### 30. prosince 2026: rychlejší a víc kroků v jednom volání
 
 Stejný úkol, vyplnění formuláře v Chromu a pořízení snímku, teď trvá **0,85 s místo 4,5 s** a agent potřebuje **jedno volání místo šesti**.

@@ -27,6 +27,10 @@ Both commands also run on [Windows 11](#windows-11), with nothing but Python. Th
 
 [![Hands builds a scene with a bouncing football in Blender](docs/blender-football.gif)](examples/blender-football/README.md)
 
+**[A second demo, Volavka](examples/blender-volavka/README.md):** from spoken instructions, an agent built a fighter's flight through ruined buildings in Blender. [Watch or download the video](https://volavka.mikesoft.cz) (10 s).
+
+[![Volavka flies past an explosion](docs/blender-volavka.jpg)](examples/blender-volavka/README.md)
+
 ### 30 December 2026: faster, and several steps in one call
 
 The same task, filling in a form in Chrome and taking a screenshot, now takes **0.85 s instead of 4.5 s**, and the agent needs **one call instead of six**.
