@@ -63,6 +63,16 @@ Sending key symbols lost some letters (ť, ň, ď) and produced wrong characters
 
 GNOME delivers composed characters by a shorter way than plain ones, so they overtook the letters before them. A pause of 10 ms was not enough, 20 ms was; the daemon waits 50 ms before a composed character that follows a plain one.
 
+## hands-desktop on Windows 11
+
+![A command talks over a named pipe to a daemon with ordinary rights, the daemon talks to Windows](hands-desktop-windows.svg)
+
+The commands and the daemon's rules are the same, only the way to the system differs. Windows has no portal, so the daemon asks for consent itself, at every start. It gives up administrator rights even when the agent has them.
+
+![Before every command the daemon on Windows asks three questions and refuses after any yes](password-guard-windows.svg)
+
+Before every mouse or keyboard command, and again after every 10 typed characters, the daemon asks three questions. The last one applies only to characters: shortcuts and keys such as Tab may be used in a password field, otherwise an agent could not leave it. If an application does not say clearly what has the focus, nothing is typed.
+
 ## Security
 
 ### Saved consent

@@ -63,6 +63,16 @@ Při posílání symbolů kláves se ztrácela některá písmena (ť, ň, ď) a
 
 Složené znaky doručuje GNOME kratší cestou než obyčejné, takže předbíhaly písmena před sebou. Pauza 10 ms nestačila, 20 ms ano. Démon čeká 50 ms před složeným znakem, který následuje po obyčejném.
 
+## hands-desktop na Windows 11
+
+![Příkaz mluví pojmenovanou rourou s démonem s běžnými právy, démon mluví s Windows](hands-desktop-windows.svg)
+
+Příkazy a pravidla démona jsou stejné, liší se jen cesta k systému. Windows nemají portál, proto se démon ptá na souhlas sám, a to při každém startu. Práv správce se vzdá, i když je agent má.
+
+![Před každým příkazem si démon na Windows položí tři otázky a po kterémkoli ano příkaz odmítne](password-guard-windows.svg)
+
+Před každým příkazem pro myš nebo klávesnici a při psaní znovu po každých 10 znacích si démon položí tři otázky. Poslední platí jen pro znaky: zkratky a klávesy jako Tab v poli pro heslo projdou, jinak by z něj agent neodešel. Když aplikace jasně neřekne, co má fokus, nenapíše se nic.
+
 ## Bezpečnost
 
 ### Uložený souhlas
