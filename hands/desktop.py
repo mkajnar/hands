@@ -19,7 +19,7 @@ While the system asks for a password, mouse and keyboard commands are refused; o
 The connection ends after 30 idle minutes, or from the icon in the top bar (GNOME) or next to the clock (Windows).
 """
 import argparse, json, os, sys, time
-from hands import ROOT, Error, perform, picture, this_system
+from hands import ROOT, Error, perform, picture, this_system, typed
 
 system = this_system("desktop")
 IDLE = 30 * 60
@@ -86,13 +86,6 @@ def look(a):
     return picture(file) if not warning else "\n".join(warning)  # a warning must not get lost behind the picture
 
 
-def text(a):
-    t = a.text
-    if t == "-" and sys.platform == "win32":  # quotes and percent signs do not survive every Windows shell
-        t = sys.stdin.buffer.read().decode("utf-8-sig").replace("\r\n", "\n").removesuffix("\n")
-    return send("type", t + ("\n" if a.enter else ""))
-
-
 def numbers(n):
     def f(t):
         try:
@@ -122,6 +115,6 @@ def main():
     q = sp.add_parser("scroll"); q.add_argument("direction", choices=["up", "down", "left", "right"]); q.add_argument("count", nargs="?", type=int, default=3)
     q.add_argument("--at", type=numbers(2)); q.set_defaults(f=lambda a: send("scroll", a.direction, a.count, a.at))
     q = sp.add_parser("drag"); q.add_argument("a", type=numbers(2), metavar="FROM"); q.add_argument("b", type=numbers(2), metavar="TO"); q.set_defaults(f=lambda a: send("drag", a.a, a.b))
-    q = sp.add_parser("type"); q.add_argument("text"); q.add_argument("--enter", action="store_true"); q.set_defaults(f=text)
+    q = sp.add_parser("type"); q.add_argument("text"); q.add_argument("--enter", action="store_true"); q.set_defaults(f=lambda a: send("type", typed(a) + ("\n" if a.enter else "")))
     q = sp.add_parser("key"); q.add_argument("keys", nargs="+"); q.set_defaults(f=lambda a: send("keys", a.keys))
     perform(ap, sys.argv[1:])

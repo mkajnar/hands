@@ -488,11 +488,12 @@ def wait_for_child(root, control, task, folder, closed):
         now, state, session = time.monotonic(), control.get("Connected"), child_session()
         if state == 0 and now - start > 5:
             raise Error(f"spojení s podřízenou relací skončilo, důvod {control.get('ExtendedDisconnectReason')}")
-        if now - start > 180:
-            raise Error(f"podřízená relace není ani po 3 minutách připravená: {last}")
+        if now - start > 300:
+            raise Error(f"podřízená relace není ani po 5 minutách připravená: {last}")
         if not hint and now - start > 15:
             hint = True
-            print("Čekám na přihlášení. Pokud okno „Hands probe“ chce heslo, zadej ho prosím tam.")
+            print("Čekám na přihlášení, nejdéle 5 minut. Pokud Windows chtějí heslo, zadej ho prosím do jejich okna.\n"
+                  "Patří tam heslo k účtu, ne PIN. Když se okno zeptá znovu, heslo nesedělo.", flush=True)
         if state == 1 and session:
             if not connected:
                 connected = True
@@ -544,7 +545,7 @@ def main_test(lock):
     if not enabled.value:
         raise Error("podřízené relace nejsou povolené, spusť nejdřív: py probe.py povolit")
     if deny != 0:
-        print("Pozor: Vzdálená plocha je vypnutá. Podle zkušeností jiných se relace bez ní nemusí připojit.")
+        print("Vzdálená plocha je vypnutá. Spojení se i tak navázalo, dokončené přihlášení bez ní ale ověřené není.")
     if child_session():
         raise Error("už běží jiná podřízená relace (například obraz v obraze z Power Automate), nechávám ji být")
     prepare()

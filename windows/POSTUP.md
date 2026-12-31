@@ -32,6 +32,7 @@ Zjistí, jestli jde na Windows postavit příkaz `hands` podle [návrhu](../docs
 
 ## Když to nejde
 
+- **Okno chce heslo znovu.** Nesedělo. Patří tam heslo k účtu, ne PIN. U účtu Microsoft si Windows můžou pamatovat starší heslo: zamkni počítač (Win+L), zvol Možnosti přihlášení, ikonu klíče, a přihlas se jednou heslem.
 - **Relace se nepřipojí a Vzdálená plocha je vypnutá.** Zapni ji v Nastavení → Systém → Vzdálená plocha a zkus to znovu. Počítač pak přijímá vzdálená připojení ze sítě, proto ji po zkoušce zase vypni.
 - **Okno nepřijme heslo.** Zkontroluj Nastavení → Účty → Možnosti přihlášení, jestli není povolené jen přihlášení přes Windows Hello.
 - **Windows nejdou vypnout.** Druhá relace ještě běží: Správce úloh → Uživatelé → Odhlásit tu druhou.

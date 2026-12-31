@@ -1,7 +1,7 @@
 """A difficult page in Chrome. The truth comes from a server the page reports its state to, not from the tool itself."""
 import http.server, json, os, re, threading, time, unittest
 from pathlib import Path
-from common import OnScreen
+from common import WINDOWS, OnScreen
 
 PAGE = (Path(__file__).parent / "page.html").read_bytes()
 states, lock = {}, threading.Lock()
@@ -39,9 +39,11 @@ class Chrome(OnScreen):
         cls.addClassCleanup(srv.shutdown)
         cls.url = f"http://127.0.0.1:{srv.server_port}/?t="
         d, env = cls.home("chrome")
-        cls.hands("run", *env, "google-chrome", f"--user-data-dir={d}/profile", "--no-first-run",
+        cls.hands("run", *env, "chrome" if WINDOWS else "google-chrome", f"--user-data-dir={d}/profile", "--no-first-run",
                  "--no-default-browser-check", "--disable-sync", "--password-store=basic", "--disable-features=Translate",
-                 "--force-renderer-accessibility", "--window-position=0,0", "--window-size=1280,800", cls.url + "start")
+                 "--force-renderer-accessibility", "--window-position=0,0", "--window-size=1280,752" if WINDOWS else "--window-size=1280,800", cls.url + "start")
+        if WINDOWS:
+            cls.addClassCleanup(cls.hands, "key", "alt+f4")
         cls.wait(lambda: states.get("start"), "Chrome to start", 25)
 
     def setUp(self):
@@ -183,6 +185,7 @@ class Chrome(OnScreen):
         self.assertIn("gone", self.hands("wait", "Nonexistent", "--gone"))
         self.assertIn("still", self.hands("wait"))
 
+    @unittest.skipIf(WINDOWS, "compares the colours with another program through X11")
     def test_picture_is_the_whole_output(self):
         import base64, io
         from PIL import Image, ImageGrab

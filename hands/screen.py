@@ -8,7 +8,7 @@
   hands scroll DIRECTION [N]      mouse wheel: up, down, left, right (--at PLACE)
   hands hover PLACE               only move the pointer
   hands drag FROM TO              drag with the mouse; PLACE is an element name or x,y
-  hands type TEXT [--enter]       type text into the focused field
+  hands type TEXT [--enter]       type text into the focused field (on Windows - reads it from standard input)
   hands key ctrl+s [...]          press a key or a shortcut
   hands wait [TEXT] [--gone]      wait until TEXT is visible (or gone); without TEXT until the picture is still
   hands status | hands stop       show state, clean up
@@ -16,11 +16,11 @@
 Join steps with --then to run them in one call; the first failure stops the rest:
   hands click Search --then type "blue tit" --enter --then wait Results --then look -
 
-Set HANDS_SESSION=name to open another, independent screen.
+Set HANDS_SESSION=name to open another, independent screen (not on Windows).
 Never touches the real desktop. Applications can still see your files and network: this is not a sandbox.
 """
 import argparse, sys, time
-from hands import H, W, Error, perform, picture, this_system
+from hands import H, W, Error, perform, picture, this_system, typed
 
 system = this_system("screen")
 
@@ -184,8 +184,9 @@ def c_drag(a):
 
 
 def c_type(a):
-    system.connect(system.load()).type(a.text + ("\n" if a.enter else ""))
-    return f"characters typed: {len(a.text)}"
+    text = typed(a)
+    system.connect(system.load()).type(text + ("\n" if a.enter else ""))
+    return f"characters typed: {len(text)}"
 
 
 def c_key(a):

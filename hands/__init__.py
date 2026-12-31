@@ -18,8 +18,6 @@ def this_system(module):
     if sys.platform == "win32":
         for stream in (sys.stdout, sys.stderr):  # the system code page cannot write every window title
             stream.reconfigure(encoding="utf-8", errors="replace")
-        if module != "desktop":
-            sys.exit("hands: the virtual screen is not available on Windows yet, only hands-desktop is")
         return importlib.import_module("hands.windows." + module)
     if sys.platform != "linux":
         sys.exit("hands: this operating system is not supported yet")
@@ -43,6 +41,14 @@ def picture(file):
     """The answer to 'look -': an agent whose shell understands data URIs sees the picture without opening a file."""
     import base64
     return "data:image/png;base64," + base64.b64encode(Path(file).read_bytes()).decode()
+
+
+def typed(a):
+    """The text for the type command."""
+    t = a.text
+    if t == "-" and sys.platform == "win32":  # quotes and percent signs do not survive every Windows shell
+        t = sys.stdin.buffer.read().decode("utf-8-sig").replace("\r\n", "\n").removesuffix("\n")
+    return t
 
 
 def perform(ap, argv):
