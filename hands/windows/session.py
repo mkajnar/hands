@@ -5,7 +5,7 @@ it in and cleans it up. The daemon runs inside the session and carries out comma
 
   session.py enable | disable   allow child sessions in Windows, once, as administrator
 """
-import ctypes as C, json, os, subprocess, sys, threading, time, traceback, uuid
+import ctypes as C, json, math, mmap, os, struct, subprocess, sys, threading, time, traceback, uuid
 from pathlib import Path
 
 if __name__ == "__main__":
@@ -15,7 +15,7 @@ from hands.windows.api import I32, P, U16, U32, WSTR, Com, create, need, pipe_re
 
 RT = Path(os.environ["LOCALAPPDATA"]) / "hands" / "screen"
 RT.mkdir(parents=True, exist_ok=True)
-LOG, DAEMON_LOG, STOP = RT / "host.txt", RT / "daemon.txt", RT / "stop"
+LOG, DAEMON_LOG, STOP, POINTER = RT / "host.txt", RT / "daemon.txt", RT / "stop", RT / "pointer"
 MUTEX, TASK = "hands-screen-host", "Hands screen"
 RDP_CONTROL = "{A0C63C30-F08D-4AB4-907C-34905D770C7D}"  # MsRdpClient10NotSafeForScripting, part of Windows
 SIGN_IN = 300  # seconds for the user to enter the password
@@ -221,6 +221,53 @@ def open_session(root):
     return control, window
 
 
+def pointer_file():
+    """Place of the mouse in the session, two numbers: the daemon writes it many times a second and the host reads it."""
+    if not POINTER.exists():
+        POINTER.write_bytes(bytes(8))
+    with open(POINTER, "r+b") as f:
+        return mmap.mmap(f.fileno(), 8)
+
+
+class Arrow:
+    """Shows the user where the mouse of the agent is and how it moves: Remote Desktop draws only the user's own pointer.
+
+    It is a small window above the window with the session, so the agent does not see it and clicks go through it."""
+    SHAPE = 0, 0, 0, 16, 4, 13, 6.5, 19, 9, 18, 6.5, 12, 11, 12
+
+    def __init__(self, root):
+        import tkinter
+        self.root, self.place, self.at, self.drawn, self.last = root, pointer_file(), None, None, time.monotonic()
+        k = win("user32", "GetDpiForWindow", U32, P)(root.winfo_id()) / 96
+        self.window = tkinter.Toplevel(root, bg="#010203")
+        self.window.overrideredirect(True)
+        self.window.title("")
+        self.window.attributes("-transparentcolor", "#010203")
+        canvas = tkinter.Canvas(self.window, width=14 * k, height=22 * k, bg="#010203", highlightthickness=0)
+        canvas.create_polygon(*(1 + n * k for n in self.SHAPE), fill="#ff6a00", outline="white", width=max(1, round(k)))
+        canvas.pack()
+        self.window.update()
+        self.id, owner = (win("user32", "GetAncestor", P, P, U32)(w.winfo_id(), 2) for w in (self.window, root))
+        # GWLP_HWNDPARENT: above the window with the session, but not above others, and minimised with it. Tk cannot do that.
+        win("user32", "SetWindowLongPtrW", P, P, I32, P)(self.id, -8, owner)
+        style = win("user32", "GetWindowLongW", U32, P, I32)(self.id, -20)
+        # WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW and WS_EX_TRANSPARENT
+        win("user32", "SetWindowLongW", U32, P, I32, U32)(self.id, -20, style | 0x08000000 | 0x80 | 0x20)
+
+    def follow(self):
+        """One step towards the mouse. The mouse jumps, the arrow glides, so the user can see where it went."""
+        target, now = struct.unpack("ii", self.place[:]), time.monotonic()
+        part = 1 - math.exp((self.last - now) / 0.08)
+        self.at = [a + (b - a) * part for a, b in zip(self.at or target, target)]
+        self.last = now
+        place = (self.root.winfo_rootx() + round(self.at[0] * self.root.winfo_width() / W) - 1,
+                 self.root.winfo_rooty() + round(self.at[1] * self.root.winfo_height() / H) - 1)
+        if place != self.drawn:
+            self.drawn = place
+            # SWP_NOSIZE, SWP_NOZORDER and SWP_NOACTIVATE
+            win("user32", "SetWindowPos", I32, P, P, I32, I32, I32, I32, U32)(self.id, None, *place, 0, 0, 0x15)
+
+
 def clean_up():
     """Sign the session out and remove the task. No child session was running before us, so this one is ours."""
     if (session := child_session()) is not None:
@@ -266,7 +313,7 @@ def host():
     root.aspect(W, H, W, H)
     root.protocol("WM_DELETE_WINDOW", lambda: closed.append("the user closed the window"))
     root.update()
-    session = None
+    session = arrow = None
     try:
         _, task = register_task()
         control, inside = open_session(root)
@@ -277,6 +324,8 @@ def host():
         while not closed:
             for _ in range(20):
                 root.update()
+                if arrow:
+                    arrow.follow()
                 time.sleep(0.005)
             now, connected = time.monotonic(), control.read("Connected")
             session = session or child_session()
@@ -287,7 +336,8 @@ def host():
             elif not ready and connected == 1 and session and now > next_try:
                 try:
                     if request("status"):
-                        ready = state["ready"] = True
+                        ready, arrow = True, Arrow(root)
+                        state["ready"] = True
                         root.iconify()  # the user can open it from the taskbar and watch
                         print("ready")
                         continue

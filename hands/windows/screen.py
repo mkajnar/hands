@@ -353,13 +353,17 @@ def handle(screen, read):
         return ["error", f"{type(e).__name__}: {e}"]
 
 
-def close_complaint():
-    """Windows starts its Resume feature in every session, but it can run only once, so the second one complains."""
+def helper():
+    """Tell the host where the mouse is, and close an error message: Windows starts its Resume feature in every session,
+    but it can run only once, so the second one complains."""
     title = os.environ["SystemRoot"] + "\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\CrossDeviceResume.exe"
+    at, place = Point(), session.pointer_file()
     while True:
+        if win("user32", "GetCursorPos", I32, P)(C.byref(at)):
+            place[:] = bytes(at)
         if window := win("user32", "FindWindowW", P, WSTR, WSTR)("#32770", title):
             win("user32", "PostMessageW", I32, P, U32, P, P)(window, 0x10, None, None)  # WM_CLOSE
-        time.sleep(0.3)
+        time.sleep(0.02)
 
 
 def daemon():
@@ -371,7 +375,7 @@ def daemon():
             if time.monotonic() > end:
                 raise Error("the desktop of the session did not appear")
             time.sleep(0.1)
-        threading.Thread(target=close_complaint, daemon=True).start()
+        threading.Thread(target=helper, daemon=True).start()
         screen = Screen()
         size = win("user32", "GetSystemMetrics", I32, I32)
         if (size(0), size(1)) != (W, H):
