@@ -94,7 +94,7 @@ Obrazovka je druhé přihlášení tvého účtu na tomtéž počítači, s vlas
 
 ### `hands-desktop` na Windows
 
-- **Ptá se při každém startu** a nic neukládá. Dokud je připojený, svítí u hodin červená tečka (Windows ji můžou schovat pod šipku). Kliknutím na ni spojení ukončíš.
+- **Ptá se při každém startu** a nic neukládá. Když u počítače nejsi, můžeš [souhlasit v konverzaci](#když-nejsi-u-počítače). Dokud je připojený, svítí u hodin červená tečka (Windows ji můžou schovat pod šipku). Kliknutím na ni spojení ukončíš.
 - **Nikdy neběží jako správce**, ani když ho spustíš ze správcovského terminálu. Okna, která jako správce běží, odmítne, protože Windows by vstup potichu zahodily. Dokud je takové okno aktivní, třeba správcovský terminál, nepohne se ani kurzor: klikni nejdřív do jiného okna.
 - **Pozná pole pro heslo**, i na webu, pokud ho tak aplikace označí. Znaky do něj nenapíše. Dokud je vidět Zabezpečení Windows, dotaz na práva správce nebo zamčená obrazovka, odmítá všechny příkazy pro myš a klávesnici.
 - **Napíše jakýkoli znak**, i emoji, na jakémkoli rozložení klávesnice.
@@ -103,9 +103,21 @@ Obrazovka je druhé přihlášení tvého účtu na tomtéž počítači, s vlas
 
 Souhlas je zdvořilost, ne zámek: Windows dovolí každému programu téhož uživatele vidět obrazovku a posílat vstup, s Hands i bez něj.
 
+### Když nejsi u počítače
+
+Když agenta řídíš z mobilu, nemá na dialog na obrazovce kdo kliknout. Povol proto jednou souhlas v konverzaci:
+
+```
+hands-desktop remote on
+```
+
+Agent se tě pak zeptá přímo v konverzaci a dá ti na výběr z možností. Po tvém souhlasu se připojí přes `hands-desktop start --remote`, bez dialogu na obrazovce. Ptát se před každým připojením ho učí [skill](#použití-z-claude-code). Vypneš to přes `hands-desktop remote off`.
+
+Hands neumí ověřit, že se agent opravdu zeptal: se zapnutou volbou se spoléháš na něj. Po instalaci je proto vypnutá. Červená tečka u hodin, ochrana hesel i odmítání oken správce platí dál a zamčený počítač zůstane zamčený.
+
 ### Když se ptá moc často
 
-Souhlas stačí potvrdit jednou za spojení. To končí příkazem `stop`, přes ikonu u hodin nebo po 30 minutách nečinnosti. Přepínač na to není, ale chování jde změnit v kódu. Po úpravě spojení ukonči a Hands [znovu nainstaluj](#windows-11).
+Souhlas stačí potvrdit jednou za spojení. To končí příkazem `stop`, přes ikonu u hodin nebo po 30 minutách nečinnosti. Aby se ptal méně často, uprav kód. Po úpravě spojení ukonči a Hands [znovu nainstaluj](#windows-11).
 
 | Možnost | Co změnit | Co to znamená |
 |---|---|---|

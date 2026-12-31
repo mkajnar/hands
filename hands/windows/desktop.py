@@ -9,7 +9,7 @@ from hands.windows.api import (I32, P, U16, U32, WSTR, Com, PipeServer, create, 
                                process_file, start_ordinary, win)
 
 RT = Path(os.environ["LOCALAPPDATA"]) / "hands" / "desktop"
-LOG = RT / "log.txt"
+LOG, REMOTE = RT / "log.txt", RT / "remote"
 RT.mkdir(parents=True, exist_ok=True)
 CONSENT = 100  # seconds; agents often give a command two minutes
 MODS = {"ctrl": 0x11, "shift": 0x10, "alt": 0x12, "super": 0x5B}
@@ -71,6 +71,12 @@ def consent():
         raise Error(f"the consent dialog could not be shown: 0x{hr & 0xffffffff:08x}")
     if chosen.value != 100:
         raise Error("no consent in time" if late else "the user declined the request")
+
+
+def allow_remote(allowed):
+    """The user is not always at the computer. With this file they can agree in the conversation with the agent instead."""
+    REMOTE.touch() if allowed else REMOTE.unlink(missing_ok=True)
+    return "consent in the conversation is " + ("allowed: start --remote" if allowed else "not allowed, start asks on the screen")
 
 
 WNDPROC = C.WINFUNCTYPE(P, P, U32, P, P)
@@ -443,14 +449,17 @@ class Desktop:
         win("user32", "SetProcessDpiAwarenessContext", I32, P)(P(-4))
         self.last_input = self.last_packet = 0
 
-    def connect(self):
+    def connect(self, remote=None):
         self.level = privilege(os.getpid())
         if not on_user_desktop():
             raise Error("the computer is locked, only the user can unlock it")
         self.only = win("kernel32", "CreateMutexW", P, P, I32, WSTR)(None, 0, "hands-desktop")  # until the process ends
         if C.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
             raise Error("another start is already waiting for the user's consent")
-        consent()
+        if not remote:
+            consent()
+        elif not REMOTE.exists():
+            raise Error("consent in the conversation is not allowed. Only the user may allow it: hands-desktop remote on")
         self.focus = Focus()
         self.icon = Icon()
 

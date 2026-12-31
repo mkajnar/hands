@@ -67,7 +67,7 @@ Složené znaky doručuje GNOME kratší cestou než obyčejné, takže předbí
 
 ![Příkaz mluví pojmenovanou rourou s démonem s běžnými právy, démon mluví s Windows](hands-desktop-windows.svg)
 
-Příkazy a pravidla démona jsou stejné, liší se jen cesta k systému. Windows nemají portál, proto se démon ptá na souhlas sám, a to při každém startu. Práv správce se vzdá, i když je agent má.
+Příkazy a pravidla démona jsou stejné, liší se jen cesta k systému. Windows nemají portál, proto se démon ptá na souhlas sám, a to při každém startu. `start --remote` dialog přeskočí, když uživatel souhlasil v konverzaci s agentem. Funguje jen po `hands-desktop remote on`, protože démon neumí ověřit, že se agent zeptal. Práv správce se vzdá, i když je agent má.
 
 ![Před každým příkazem si démon na Windows položí tři otázky a po kterémkoli ano příkaz odmítne](password-guard-windows.svg)
 

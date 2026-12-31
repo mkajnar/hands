@@ -67,7 +67,7 @@ GNOME delivers composed characters by a shorter way than plain ones, so they ove
 
 ![A command talks over a named pipe to a daemon with ordinary rights, the daemon talks to Windows](hands-desktop-windows.svg)
 
-The commands and the daemon's rules are the same, only the way to the system differs. Windows has no portal, so the daemon asks for consent itself, at every start. It gives up administrator rights even when the agent has them.
+The commands and the daemon's rules are the same, only the way to the system differs. Windows has no portal, so the daemon asks for consent itself, at every start. `start --remote` skips the dialog when the user has agreed in the conversation with the agent; it works only after `hands-desktop remote on`, because the daemon cannot check that the agent asked. It gives up administrator rights even when the agent has them.
 
 ![Before every command the daemon on Windows asks three questions and refuses after any yes](password-guard-windows.svg)
 

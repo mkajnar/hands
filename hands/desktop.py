@@ -1,6 +1,8 @@
 """hands-desktop - control the REAL desktop, with the user's consent.
 
   hands-desktop start                 ask for consent and connect
+  hands-desktop start --remote        (Windows) without the dialog, after the user has agreed in the conversation
+  hands-desktop remote on | off       (Windows) allow --remote; only the user decides this
   hands-desktop look [FILE.png | -] [--crop X,Y,W,H]   screenshot; a crop has full resolution, - prints a data URI
   hands-desktop click X Y             (--double, --right)
   hands-desktop hover X Y
@@ -44,10 +46,10 @@ def handle(p, read):
         return ["error", str(e)], None
 
 
-def daemon():
+def daemon(*options):
     p = system.Desktop()
     try:
-        p.connect()
+        p.connect(*options)
     except Exception as e:
         print("ERROR", e, flush=True)
         sys.exit(1)
@@ -64,12 +66,12 @@ def send(m, *args):
     return v
 
 
-def start():
+def start(*options):
     try:
         return send("status")
     except Error:
         pass
-    d = system.launch([sys.executable, "-I", str(ROOT / "bin/hands-desktop"), "_daemon"])
+    d = system.launch([sys.executable, "-I", str(ROOT / "bin/hands-desktop"), "_daemon", *options])
     while d.poll() is None:
         try:
             return send("status")
@@ -99,13 +101,17 @@ def numbers(n):
 
 
 def main():
-    if sys.argv[1:] == ["_daemon"]:
-        return daemon()
+    if sys.argv[1:2] == ["_daemon"]:
+        return daemon(*sys.argv[2:])
     if sys.argv[1:] == ["_password"]:
         return print(json.dumps(system.password_prompt()))
     ap = argparse.ArgumentParser(prog="hands-desktop", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
-    for n, f in [("start", start), ("stop", lambda: send("stop")), ("status", lambda: send("status"))]:
+    q = sp.add_parser("start"); q.set_defaults(f=lambda a: start(*["remote"] * getattr(a, "remote", False)))
+    if hasattr(system, "allow_remote"):  # GNOME asks by itself and remembers the answer
+        q.add_argument("--remote", action="store_true", help="the user has just agreed in the conversation")
+        q = sp.add_parser("remote"); q.add_argument("allowed", choices=["on", "off"]); q.set_defaults(f=lambda a: system.allow_remote(a.allowed == "on"))
+    for n, f in [("stop", lambda: send("stop")), ("status", lambda: send("status"))]:
         sp.add_parser(n).set_defaults(f=lambda a, f=f: f())
     q = sp.add_parser("look"); q.add_argument("file", nargs="?", default=str(system.RT / "screenshot.png")); q.add_argument("--crop", type=numbers(4)); q.set_defaults(f=look)
     q = sp.add_parser("wait"); q.add_argument("--timeout", type=float, default=3, metavar="SECONDS"); q.set_defaults(f=lambda a: send("wait", a.timeout))

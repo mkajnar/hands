@@ -94,7 +94,7 @@ The screen is a second sign-in of your account on the same computer, with its ow
 
 ### `hands-desktop` on Windows
 
-- **It asks at every start** and nothing is saved. While it is connected, there is a red dot next to the clock (Windows may hide it under the arrow); click it to end.
+- **It asks at every start** and nothing is saved. When you are away, you can [agree in the conversation](#when-you-are-not-at-the-computer) instead. While it is connected, there is a red dot next to the clock (Windows may hide it under the arrow); click it to end.
 - **It never runs as administrator**, even when started from an administrator's terminal. It refuses windows that do, because Windows would silently drop the input. While such a window is active, for example an administrator's terminal, not even the pointer moves: click another window first.
 - **It recognises password fields**, also on web pages, if the application marks them as such. It types no characters there. All mouse and keyboard commands stop while Windows Security, an administrator prompt or the lock screen is showing.
 - **It types any character**, including emoji, on any keyboard layout.
@@ -103,9 +103,21 @@ The screen is a second sign-in of your account on the same computer, with its ow
 
 Consent is a courtesy, not a lock: Windows lets every program of the same user see the screen and send input, with or without Hands.
 
+### When you are not at the computer
+
+Nobody can click the dialog on the screen while you control the agent from a phone. Allow consent in the conversation once:
+
+```
+hands-desktop remote on
+```
+
+From then on the agent asks you right in the conversation, with options to choose from. After you agree, it connects with `hands-desktop start --remote`, without the dialog on the screen. The [skill](#use-from-claude-code) teaches it to ask before every connection. `hands-desktop remote off` turns it off.
+
+Hands cannot check that the agent really asked: with `on` you rely on the agent. That is why it is off after installation. The red dot next to the clock, the password guard and the refusal of administrators' windows stay, and a locked computer stays locked.
+
 ### If it asks too often
 
-You give consent once per connection. The connection ends with `stop`, from the icon next to the clock or after 30 idle minutes. There is no switch for this, but you can change it in the code. Then end the connection and [install Hands again](#windows-11).
+You give consent once per connection. The connection ends with `stop`, from the icon next to the clock or after 30 idle minutes. To be asked less often, change the code. Then end the connection and [install Hands again](#windows-11).
 
 | Option | What to change | What it means |
 |---|---|---|
