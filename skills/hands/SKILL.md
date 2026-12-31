@@ -109,6 +109,7 @@ Nejvíc času stojí čekání mezi jednotlivými voláními, proto kroky spojuj
 |---|---|
 | `start`, `status`, `stop` | zapne, ukáže stav, uklidí; mezi příkazy běží dál |
 | `run PŘÍKAZ [ARGUMENTY]` | spustí aplikaci |
+| `view` | otevře na uživatelově ploše živý náhled; spusť ho, když chce práci sledovat |
 | `look -` | ukáže snímek rovnou |
 | `look [SOUBOR.png]` | uloží snímek a vypíše cestu |
 | `find [TEXT] [--all]` | vypíše prvky podle jména a jejich střed `x,y`; `~` znamená přibližně |

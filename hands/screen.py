@@ -2,6 +2,7 @@
 
   hands start                     start the virtual screen
   hands run COMMAND [ARG...]      launch an application on it
+  hands view                      watch the virtual screen live in a window on your desktop
   hands look [FILE.png | -]       save a screenshot and print its path; - prints the picture as a data URI
   hands find [TEXT] [--all]       list elements by name (centre x,y; ~ means approximate)
   hands click NAME | X Y          click (--double, --right, --role ROLE)
@@ -214,7 +215,7 @@ def c_key(a):
 def main():
     ap = argparse.ArgumentParser(prog="hands", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
-    for n, f in [("start", system.start), ("stop", system.stop), ("status", system.status)]:
+    for n, f in [("start", system.start), ("stop", system.stop), ("status", system.status), ("view", system.view)]:
         sp.add_parser(n).set_defaults(f=lambda a, f=f: f())
     p = sp.add_parser("run"); p.add_argument("command"); p.add_argument("args", nargs=argparse.REMAINDER); p.set_defaults(f=acts(lambda a: system.run([a.command, *a.args])))
     p = sp.add_parser("look"); p.add_argument("file", nargs="?"); p.set_defaults(f=c_look)

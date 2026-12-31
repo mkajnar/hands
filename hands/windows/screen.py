@@ -70,6 +70,11 @@ def stop():
     return "stopped"
 
 
+def view():
+    status()  # fails when the screen does not run
+    return "the screen is already visible in the window Hands"
+
+
 def status():
     return ask("status")
 

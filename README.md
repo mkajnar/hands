@@ -61,7 +61,7 @@ The same task, filling in a form in Chrome and taking a screenshot, now takes **
 Hands is developed on Ubuntu 26.04 with GNOME on Wayland.
 
 ```sh
-sudo apt install xvfb xauth libxtst6 libxdamage1 python3-gi python3-pil gir1.2-atspi-2.0 gir1.2-gstreamer-1.0 \
+sudo apt install xvfb xauth libxtst6 libxdamage1 ffmpeg python3-gi python3-pil gir1.2-atspi-2.0 gir1.2-gstreamer-1.0 \
     gir1.2-gst-plugins-base-1.0 gstreamer1.0-pipewire gstreamer1.0-plugins-base
 ./install.sh
 ```
@@ -153,6 +153,7 @@ hands stop
 | Command | Meaning |
 |---|---|
 | `run COMMAND [ARG...]` | launch an application |
+| `view` | watch the screen live in a window on your desktop; the window only shows, `stop` closes it |
 | `look [FILE]` | save a screenshot; `look -` prints it as a data URI |
 | `find [TEXT] [--all]` | list elements by name |
 | `click NAME` or `click X Y` | click; `--double`, `--right`, `--role ROLE` |

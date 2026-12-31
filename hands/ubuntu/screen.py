@@ -28,6 +28,10 @@ class Image(C.Structure):  # the beginning of XImage
         (n, C.c_int) for n in ("byte_order", "unit", "bit_order", "pad", "depth", "stride")]
 
 
+# connect() changes XAUTHORITY of this process; view() needs what the user had.
+USER_ENVIRONMENT = dict(os.environ)
+
+
 # ---------- session ----------
 def start_time(pid):
     """Process start time. Together with the PID it is an identity, so we never kill a stranger."""
@@ -172,6 +176,40 @@ def run(command):
     if p.returncode:
         raise Error(f"the application exited at once with code {p.returncode}, see {RT}/log.txt")
     return "the command has finished"
+
+
+def view():
+    """A window on the user's desktop that shows the virtual screen live. It only shows: no input goes through it."""
+    s = load()
+    if any(p["cmd"] == "ffplay" and alive(p) for p in s["processes"]):
+        return "the view is already open"
+    if not shutil.which("ffplay"):
+        raise Error("ffplay is missing: sudo apt install ffmpeg")
+    env = dict(USER_ENVIRONMENT)
+    if env.get("WAYLAND_DISPLAY"):  # the window needs no X server, XAUTHORITY serves only the grabbing
+        env.update(SDL_VIDEODRIVER="wayland", XAUTHORITY=s["xauth"])
+    elif env.get("DISPLAY"):  # the window and the grabbing need a cookie each, so put both in one file
+        both = RT / "view.xauth"
+        both.touch(0o600)
+        real = env.get("XAUTHORITY", str(Path.home() / ".Xauthority"))
+        for source, name in ((real, env["DISPLAY"]), (s["xauth"], s["display"])):
+            entry = subprocess.run(["xauth", "-f", source, "nextract", "-", name], capture_output=True, check=True).stdout
+            subprocess.run(["xauth", "-q", "-f", str(both), "nmerge", "-"], input=entry, check=True)
+        env["XAUTHORITY"] = str(both)
+    else:
+        raise Error("there is no desktop to show the view on")
+    title = "Hands: virtual screen " + os.environ.get("HANDS_SESSION", "")
+    p, record = spawn(["ffplay", "-loglevel", "error", "-an", "-window_title", title.strip(), "-x", str(W * 3 // 4),
+                       "-y", str(H * 3 // 4), "-f", "x11grab", "-framerate", "15", "-video_size", f"{W}x{H}",
+                       "-i", s["display"]], env, RT / "log.txt")
+    try:
+        p.wait(1)
+        raise Error(f"the view did not open, see {RT}/log.txt")
+    except subprocess.TimeoutExpired:
+        pass
+    s["processes"].append(record)  # stop closes it with the rest
+    save(s)
+    return "the view is open on your desktop"
 
 
 # ---------- mouse and keyboard ----------

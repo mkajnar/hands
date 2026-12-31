@@ -61,7 +61,7 @@ Stejný úkol, vyplnění formuláře v Chromu a pořízení snímku, teď trvá
 Hands se vyvíjí na Ubuntu 26.04 s GNOME na Waylandu.
 
 ```sh
-sudo apt install xvfb xauth libxtst6 libxdamage1 python3-gi python3-pil gir1.2-atspi-2.0 gir1.2-gstreamer-1.0 \
+sudo apt install xvfb xauth libxtst6 libxdamage1 ffmpeg python3-gi python3-pil gir1.2-atspi-2.0 gir1.2-gstreamer-1.0 \
     gir1.2-gst-plugins-base-1.0 gstreamer1.0-pipewire gstreamer1.0-plugins-base
 ./install.sh
 ```
@@ -153,6 +153,7 @@ hands stop
 | Příkaz | Co dělá |
 |---|---|
 | `run PŘÍKAZ [ARGUMENT...]` | spustí aplikaci |
+| `view` | ukáže obrazovku naživo v okně na tvé ploše; okno jen zobrazuje, `stop` ho zavře |
 | `look [SOUBOR]` | uloží snímek; `look -` ho vypíše jako data URI |
 | `find [TEXT] [--all]` | vypíše prvky podle jména |
 | `click JMÉNO` nebo `click X Y` | klikne; `--double`, `--right`, `--role ROLE` |
