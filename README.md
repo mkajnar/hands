@@ -78,6 +78,19 @@ The commands are the same as on Ubuntu. What differs:
 
 Consent is a courtesy, not a lock: Windows lets every program of the same user see the screen and send input, with or without Hands.
 
+### If it asks too often
+
+You give consent once per connection. The connection ends with `stop`, from the icon next to the clock or after 30 idle minutes. There is no switch for this, but you can change it in the code. Then end the connection and [install Hands again](#windows-11).
+
+| Option | What to change | What it means |
+|---|---|---|
+| **A longer connection**, recommended | in `hands/desktop.py` the line `IDLE = 30 * 60`, for example to `IDLE = 8 * 60 * 60` | It asks about once a day. Until then an agent can control the desktop even while you are away. The dialog will still mention 30 minutes, its text is in `hands/windows/desktop.py`. |
+| **Permanent consent**, not recommended | in `hands/windows/desktop.py`, in the method `connect`, delete the line `consent()` | It never asks. An agent can connect at any time and only the icon next to the clock shows it. |
+
+This is for you to decide, not for the agent. The password guard and the refusal of administrators' windows keep working in both cases.
+
+The dialog appears whether the agent runs as administrator or not. Still, run it **in a terminal without administrator rights**: an active administrator's terminal blocks even the pointer.
+
 `py tests\check_desktop_windows.py` checks it on the real desktop. It covers the screen for about 40 seconds.
 
 ## Use the virtual screen

@@ -78,6 +78,19 @@ Příkazy jsou stejné jako na Ubuntu. Liší se tohle:
 
 Souhlas je zdvořilost, ne zámek: Windows dovolí každému programu téhož uživatele vidět obrazovku a posílat vstup, s Hands i bez něj.
 
+### Když se ptá moc často
+
+Souhlas stačí potvrdit jednou za spojení. To končí příkazem `stop`, přes ikonu u hodin nebo po 30 minutách nečinnosti. Přepínač na to není, ale chování jde změnit v kódu. Po úpravě spojení ukonči a Hands [znovu nainstaluj](#windows-11).
+
+| Možnost | Co změnit | Co to znamená |
+|---|---|---|
+| **Delší spojení**, doporučené | v `hands/desktop.py` řádek `IDLE = 30 * 60`, třeba na `IDLE = 8 * 60 * 60` | Ptá se asi jednou denně. Do té doby může agent plochu ovládat, i když u počítače nejsi. Dialog bude dál psát o 30 minutách, text je v `hands/windows/desktop.py`. |
+| **Trvalý souhlas**, nedoporučené | v `hands/windows/desktop.py` v metodě `connect` smazat řádek `consent()` | Nezeptá se nikdy. Agent se může připojit kdykoli a poznáš to jen podle ikony u hodin. |
+
+Rozhodnout o tom máš ty, ne agent. Ochrana hesel a odmítání oken správce fungují v obou případech dál.
+
+Dialog se ukáže, ať agent běží jako správce, nebo ne. Spouštěj ho ale radši **v terminálu bez práv správce**: aktivní správcovský terminál blokuje i pohyb myši.
+
 Na skutečné ploše to zkontroluje `py tests\check_desktop_windows.py`. Zabere obrazovku asi na 40 sekund.
 
 ## Virtuální obrazovka
