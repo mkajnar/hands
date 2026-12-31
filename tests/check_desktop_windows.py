@@ -30,7 +30,7 @@ def window(file):
     root = tkinter.Tk()
     root.title("hands-desktop check")
     root.attributes("-fullscreen", True, "-topmost", True)
-    tkinter.Label(root, text="hands-desktop is being tested, please do not touch the mouse and keyboard. "
+    tkinter.Label(root, text="Test of hands-desktop: if nothing happens, click here once. Then do not touch the mouse and keyboard. "
                              "This window closes by itself.", font=("Segoe UI", 14)).pack(pady=30)
     text = tkinter.Text(root, font=("Segoe UI", 14), undo=False)
     text.pack(fill="both", expand=True, padx=60)
@@ -58,7 +58,7 @@ def window(file):
             log("secret", length)
         root.after(100, secret)
     secret()
-    root.after(90000, root.destroy)
+    root.after(150000, root.destroy)
     root.after(300, lambda: log("ready", patch.winfo_rootx() + 150, patch.winfo_rooty() + 50))
     root.mainloop()
 
@@ -157,13 +157,22 @@ def chrome(folder, k):
         if on_top(x, y) != window:
             report(f"Chrome, {kind} field", False, f"covered by {title(on_top(x, y))!r}, nothing was typed")
         else:
-            r = tool("click", int(x / k), int(y / k), "--then", "type", "ěšč 12")
+            # The text field gets Enter too: before it, the tool reads the field back.
+            r = tool("click", int(x / k), int(y / k), "--then", "type", "ěšč 12", *(["--enter"] if kind == "text" else []))
             time.sleep(0.5)
             seen = title(window), r.stdout, r.stderr
             if kind == "password":
                 report("Chrome, a password field refuses text", "for a password" in r.stderr and "HANDSCHECK 0" in seen[0], seen)
             else:
                 report("Chrome, a text field", not r.returncode and "HANDSCHECK 6" in seen[0], seen)
+                page.write_text("<title>HANDSCHECK 0</title><input style='position:fixed;inset:0;width:100%;height:100%' "
+                                "onkeydown=\"if(event.key=='Enter')document.title='HANDSCHECK ENTER'\" "
+                                "oninput=\"this.value=this.value.replace('b','')\">", encoding="utf-8")
+                tool("key", "F5", "--then", "wait")
+                r = tool("click", int(x / k), int(y / k), "--then", "type", "abc", "--enter")
+                time.sleep(0.5)
+                report("a field that loses a letter does not get Enter", "Enter was not pressed" in r.stderr and "ENTER" not in title(window),
+                       (title(window), r.stdout, r.stderr))
         win("user32", "PostMessageW", I32, P, U32, P, P)(window, 0x10, None, None)  # WM_CLOSE
         wait(lambda: not titled("HANDSCHECK"))
 
@@ -197,7 +206,7 @@ def main():
 
     def act(*a, fail_ok=False, **more):
         if foreground() != w.pid:
-            sys.exit("the test window lost focus, stopping so that other windows stay untouched")
+            sys.exit(f"{title(win('user32', 'GetForegroundWindow', P)())!r} took the focus, stopping so that other windows stay untouched")
         n, r = len(log()), tool(*a, **more)
         if r.returncode and not fail_ok:
             sys.exit(r.stderr)
@@ -216,8 +225,13 @@ def main():
         win("user32", "GetWindowThreadProcessId", U32, P, P)(middle, ctypes.byref(pid))
         if pid.value != w.pid:
             sys.exit("another window covers the test window, stopping")
+        # Clicking here would not work if a terminal of an administrator is active: Windows drops even pointer moves then.
         tool("click", width // 2, height // 2)
-        wait(lambda: foreground() == w.pid)
+        if not wait(lambda: foreground() == w.pid, 2):
+            print("click into the test window, then leave the mouse and keyboard alone", flush=True)
+            if not wait(lambda: foreground() == w.pid, 60):
+                sys.exit("nobody clicked into the test window")
+            time.sleep(1.5)
         time.sleep(0.6)
         for x, y in ((300, 300), (width // 2, height // 2), (width - 100, height - 200), (100, height - 160), (width - 90, 200), (0, height - 1), (width - 1, 0)):
             n, _ = act("click", x, y)

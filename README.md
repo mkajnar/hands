@@ -70,10 +70,10 @@ To uninstall, delete `~/.local/share/hands` and `hands-desktop` with `hands-desk
 The commands are the same as on Ubuntu. What differs:
 
 - **It asks at every start** and nothing is saved. While it is connected, there is a red dot next to the clock (Windows may hide it under the arrow); click it to end.
-- **It never runs as administrator**, even when started from an administrator's terminal. It refuses windows that do, because Windows would silently drop the input.
+- **It never runs as administrator**, even when started from an administrator's terminal. It refuses windows that do, because Windows would silently drop the input. While such a window is active, for example an administrator's terminal, not even the pointer moves: click another window first.
 - **It recognises password fields**, also on web pages, if the application marks them as such. It types no characters there. All mouse and keyboard commands stop while Windows Security, an administrator prompt or the lock screen is showing.
 - **It types any character**, including emoji, on any keyboard layout.
-- **It says which window** a click or a text went to.
+- **It says which window** a click or a text went to. Before `--enter` it reads the field back, and if the text is not there, it does not press Enter.
 - **`type -`** reads the text from standard input. PowerShell 5.1 damages quotes in arguments, and `cmd` interprets `%` and `&`.
 
 Consent is a courtesy, not a lock: Windows lets every program of the same user see the screen and send input, with or without Hands.

@@ -27,6 +27,9 @@ V `PATH` být nemusí, volej ho celou cestou. Níže je zkráceno na `hands` a `
 - `click`, `type` a `key` vypíšou okno, do kterého vstup šel. Když je to jiné, než jsi čekal, hned přestaň a řekni to uživateli. V řetězu zakončeném `look -` se to nevypíše.
 - Chyba „someone else is moving the mouse“ znamená, že uživatel počítač používá. Přestaň a domluv se s ním.
 - Okna spuštěná jako správce a znaky do pole pro heslo odmítne. Obojí je věc uživatele.
+- Chyba „is active and runs as administrator“: aktivní je okno správce, často terminál, ve kterém běžíš. Otevři potřebnou aplikaci přes `Start-Process`, obvykle se dostane dopředu, jinak popros uživatele, ať do ní klikne.
+- Chyba „Enter was not pressed“: v poli není to, co jsi psal. Podívej se na něj a teprve pak pokračuj.
+- Dialog Uložit jako ukazuje cizí soubory. Foť z něj jen výřez, který potřebuješ, a uložení ověř na disku.
 - Napíše i emoji. Text s uvozovkami, `%` nebo `&` pošli mimo Bash přes standardní vstup: `type -`.
 
 ## Volba varianty

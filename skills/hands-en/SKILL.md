@@ -27,6 +27,9 @@ It may not be in `PATH`, so call it by its full path. Below it is shortened to `
 - `click`, `type` and `key` print the window that got the input. If it is not the one you expected, stop at once and tell the user. A chain that ends with `look -` does not print it.
 - The error "someone else is moving the mouse" means the user is using the computer. Stop and agree with them.
 - It refuses windows running as administrator and characters in a password field. Both are up to the user.
+- The error "is active and runs as administrator": an administrator's window is active, often the terminal you run in. Open the application you need with `Start-Process`, which usually brings it to the front, otherwise ask the user to click into it.
+- The error "Enter was not pressed": the field does not contain what you typed. Look at it before you go on.
+- The Save as dialog shows the user's other files. Take only the crop you need and check the saved file on the disk.
 - It types emoji too. Outside Bash, send text with quotes, `%` or `&` through standard input: `type -`.
 
 ## Which variant

@@ -1,6 +1,6 @@
 # Návrh: Hands pro Ubuntu a Windows 11
 
-> **Stav: návrh z 29. 12. 2026. Od 31. 12. 2026 je napsaný krok 2, `hands-desktop`; `hands` s podřízenou relací na Windows zatím neběžel.** Vychází z dokumentace Microsoftu, Googlu a UiPath a ze zkušeností projektu dsh-desktop-clone (odkazy na konci). Co z nich neplyne, je označeno jako *předpoklad* a ověří se v kroku 0 nebo v testech.
+> **Stav: návrh z 29. 12. 2026. Od 31. 12. 2026 je hotový krok 2, `hands-desktop`; `hands` s podřízenou relací na Windows zatím neběžel.** Vychází z dokumentace Microsoftu, Googlu a UiPath a ze zkušeností projektu dsh-desktop-clone (odkazy na konci). Co z nich neplyne, je označeno jako *předpoklad* a ověří se v kroku 0 nebo v testech.
 
 ## Shrnutí
 
@@ -145,7 +145,7 @@ Společná je dnes asi čtvrtina kódu obou nástrojů. Je to ale ta část, kte
 
 **Krok 1: rozdělení dnešního kódu (hotovo 29. 12. 2026).** Společná část a Ubuntu zvlášť, beze změny chování. Prošlo všech 17 testů `hands` i 17 kontrol `hands-desktop`.
 
-**Krok 2: `hands-desktop` na Windows (napsáno 31. 12. 2026).** Na podřízené relaci nezávisí. Zbývá ověřit pole pro heslo v čerstvě spuštěném Chromu, Windows Home a jiné měřítko než 150 %. Proti návrhu se liší v tomhle:
+**Krok 2: `hands-desktop` na Windows (hotovo 31. 12. 2026).** Na podřízené relaci nezávisí. Prošlo všech 36 kontrol na jednom počítači s měřítkem 150 %. Windows Home, jiná měřítka a jiné prohlížeče než Chrome vyzkoušené nejsou. Proti návrhu se liší v tomhle:
 
 - **Souhlas ukazuje systémový dialog (`TaskDialogIndirect`), ne `tkinter`.** Vypadá jako ostatní okna Windows a Python kvůli němu nemusí mít Tk. Výchozí tlačítko je Odmítnout, takže náhodný Enter nic nepovolí.
 - **Démon se vzdá práv správce.** Agent často běží v terminálu spuštěném jako správce a démon by jeho práva zdědil. Spouští se proto s tokenem Průzkumníka (`CreateProcessWithTokenW`).
@@ -153,6 +153,9 @@ Společná je dnes asi čtvrtina kódu obou nástrojů. Je to ale ta část, kte
 - **V poli pro heslo projdou zkratky a klávesy jako Tab**, jen znaky ne. Jinak by z něj agent neodešel.
 - **Po každém pohybu se ověří, že kurzor je na místě.** Když myší hýbe i uživatel, příkaz skončí chybou a neklikne jinam.
 - **`click`, `type` a `key` vypíšou okno, do kterého vstup šel.** Při zkoušení text jednou skončil v cizím okně a z výstupu to nebylo poznat.
+- **Když je aktivní okno správce, Windows zahodí i pohyb myši**, ne jen vstup do toho okna. Typicky je to terminál, ve kterém agent běží. Démon to pozná předem a řekne, ať uživatel klikne jinam.
+- **Chrome na první dotaz neodpoví.** Vnitřek stránky začne zpřístupňovat až po něm a do té doby (naměřeno 17 ms) hlásí celé okno. Démon takovou odpověď neuzná, zeptá se znovu a bez jasné odpovědi do sekundy nic nenapíše.
+- **Pole s našeptávačem umí spolknout písmena.** V dialogu Uložit jako se ztrácela hned po prvním znaku, i při tempu 15 ms na znak. Proto je po něm pauza 200 ms a před závěrečným Enterem se obsah pole přečte a porovná.
 
 Emoji jako dvojice kódů fungují. Že zabezpečenou plochu nejde otevřít, na skutečném zámku ani dotazu UAC ověřené není.
 

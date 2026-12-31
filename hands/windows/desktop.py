@@ -204,11 +204,35 @@ class Focus:
         while True:
             try:
                 with self.element() as e:
+                    if e.get(21, I32) == 50033 and self.class_name(e).startswith("Chrome_WidgetWin_"):
+                        # Chrome looks inside the page only after the first question; until then it names its whole window.
+                        raise Error("not known yet")
                     return bool(e.get(35, I32))  # CurrentIsPassword
             except Error:
                 if time.monotonic() > end:
                     raise Error("cannot find out whether the focused field is a password, so nothing more was typed")
                 time.sleep(0.05)
+
+    @staticmethod
+    def class_name(e):
+        text = e.get(30, P)
+        try:
+            return C.wstring_at(text) if text else ""
+        finally:
+            win("oleaut32", "SysFreeString", None, P)(text)
+
+    def value(self):
+        """Text of the focused field, or None when the application does not tell."""
+        v = (C.c_uint64 * 3)()  # VARIANT: type in the first two bytes, the text pointer in the second third
+        try:
+            with self.element() as e:
+                if e.call(10, (I32, 30045), (P, C.byref(v))) < 0 or v[0] & 0xFFFF != 8 or not v[1]:  # ValueValue, VT_BSTR
+                    return None
+                return C.wstring_at(v[1])
+        except Error:
+            return None
+        finally:
+            win("oleaut32", "VariantClear", I32, P)(C.byref(v))
 
     def element(self):
         if not (p := self.uia.get(8, P)):  # GetFocusedElement
@@ -470,19 +494,21 @@ class Desktop:
 
     def check(self, *points):
         w, h = self.size
+        self.reachable(win("user32", "GetForegroundWindow", P)(), "is active and")  # then not even the pointer moves
         for x, y in points:
             if not (0 <= x < w and 0 <= y < h):
                 raise Error(f"{x},{y} is outside the {w}x{h} desktop")
             self.reachable(win("user32", "WindowFromPoint", P, Point)(Point(*self.pixel(x, y))))
 
-    def reachable(self, window):
+    def reachable(self, window, state=""):
         """Windows silently drops input for programs with higher rights, so find out beforehand."""
         if not window:
             return
         level = privilege(window_process(window))
         if level is None or level > self.level:
             title = window_title(win("user32", "GetAncestor", P, P, U32)(window, 2) or window)
-            raise Error(f"the window {title!r} runs as administrator, Windows does not allow controlling it (nothing was done)")
+            raise Error(f"the window {title!r} {state} runs as administrator, Windows does not allow controlling it".replace("  ", " ")
+                        + (", the user has to click another window first" if state else "") + " (nothing was done)")
 
     def glide(self, x, y):
         """Send the pointer to a real pixel. Rounded up, so that Windows gets the same pixel back."""
@@ -522,6 +548,7 @@ class Desktop:
             self.hover(*at)
             time.sleep(0.02)
         else:
+            self.check()
             p = Point()
             win("user32", "GetCursorPos", I32, P)(C.byref(p))
             self.reachable(win("user32", "WindowFromPoint", P, Point)(p))
@@ -554,9 +581,20 @@ class Desktop:
                 if i:
                     self.refuse_on_password(note)
                 self.keyboard_guard(note)
+            if i and i == len(plan) - 1 and text.endswith("\n"):
+                self.check_typed(text[:-1])
             self.send(*events)
-            time.sleep(0.002)
+            # A field that starts suggesting after the first character can swallow those that come meanwhile.
+            time.sleep(0.002 if i else 0.2)
         return answer
+
+    def check_typed(self, text):
+        """Before the final Enter. Fields that do not tell their text, or hide it, cannot be checked."""
+        wanted, end = " ".join(text.split()), time.monotonic() + 0.6
+        while (value := self.focus.value()) and wanted not in " ".join(value.split()):
+            if time.monotonic() > end:
+                raise Error(f"the field contains {value[:200]!r} instead of the typed text, so Enter was not pressed")
+            time.sleep(0.05)
 
     def keys(self, shortcuts):
         window = win("user32", "GetForegroundWindow", P)()

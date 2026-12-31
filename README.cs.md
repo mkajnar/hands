@@ -70,10 +70,10 @@ Pro odinstalaci smaž `~/.local/share/hands` a v `~/.local/bin` soubory `hands-d
 Příkazy jsou stejné jako na Ubuntu. Liší se tohle:
 
 - **Ptá se při každém startu** a nic neukládá. Dokud je připojený, svítí u hodin červená tečka (Windows ji můžou schovat pod šipku). Kliknutím na ni spojení ukončíš.
-- **Nikdy neběží jako správce**, ani když ho spustíš ze správcovského terminálu. Okna, která jako správce běží, odmítne, protože Windows by vstup potichu zahodily.
+- **Nikdy neběží jako správce**, ani když ho spustíš ze správcovského terminálu. Okna, která jako správce běží, odmítne, protože Windows by vstup potichu zahodily. Dokud je takové okno aktivní, třeba správcovský terminál, nepohne se ani kurzor: klikni nejdřív do jiného okna.
 - **Pozná pole pro heslo**, i na webu, pokud ho tak aplikace označí. Znaky do něj nenapíše. Dokud je vidět Zabezpečení Windows, dotaz na práva správce nebo zamčená obrazovka, odmítá všechny příkazy pro myš a klávesnici.
 - **Napíše jakýkoli znak**, i emoji, na jakémkoli rozložení klávesnice.
-- **Řekne, do kterého okna** klik nebo text šel.
+- **Řekne, do kterého okna** klik nebo text šel. Před `--enter` si pole přečte, a když v něm text není, Enter nestiskne.
 - **`type -`** přečte text ze standardního vstupu. PowerShell 5.1 totiž v argumentech poškodí uvozovky a `cmd` si vykládá `%` a `&`.
 
 Souhlas je zdvořilost, ne zámek: Windows dovolí každému programu téhož uživatele vidět obrazovku a posílat vstup, s Hands i bez něj.
