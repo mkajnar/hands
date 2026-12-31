@@ -190,20 +190,23 @@ class Desktop:
             raise Error("the user declined the request" if code == 1 else f"{method}: the portal ended the request ({code})")
         return data
 
-    def connect(self):
+    def connect(self, settings):
         V = self.GLib.Variant
         self.session = self.request(self.RD, "CreateSession", "(a{sv})", [],
                                     {"session_handle_token": V("s", f"hands{os.getpid()}")})["session_handle"]
         self.bus.signal_subscribe(self.DEST, "org.freedesktop.portal.Session", "Closed", self.session, None, 0,
                                   lambda *a: finish("the system or the user closed the session"))
-        options = {"types": V("u", 3), "persist_mode": V("u", 2)}
+        remember = settings["remember_consent"]
+        if not remember:
+            TOKEN.unlink(missing_ok=True)
+        options = {"types": V("u", 3), "persist_mode": V("u", 2 if remember else 0)}
         if TOKEN.exists():
             options["restore_token"] = V("s", TOKEN.read_text())
         self.request(self.RD, "SelectDevices", "(oa{sv})", [self.session], options)
         self.request(self.SC, "SelectSources", "(oa{sv})", [self.session],
                      {"types": V("u", 1), "multiple": V("b", False), "cursor_mode": V("u", 2)})
         d = self.request(self.RD, "Start", "(osa{sv})", [self.session, ""], {}, 175)
-        if t := d.get("restore_token"):
+        if remember and (t := d.get("restore_token")):
             TOKEN.parent.mkdir(parents=True, exist_ok=True)
             TOKEN.touch(0o600)
             TOKEN.chmod(0o600)
@@ -214,7 +217,7 @@ class Desktop:
             raise Error("mouse and keyboard control was not allowed")
         self.node, props = d["streams"][0]
         self.w, self.h = props["size"]
-        self.saved = bool(t)
+        self.saved = remember and bool(d.get("restore_token"))
         self.open_stream()
 
     # --- eyes ---

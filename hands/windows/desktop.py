@@ -49,7 +49,7 @@ class TaskDialog(C.Structure):
                 ("footer_icon", P), ("footer", WSTR), ("callback", P), ("data", P), ("width", U32)]
 
 
-def consent():
+def consent(idle_minutes):
     """Ask the user. Anything but a click on Allow means no; Enter, Space and Esc decline."""
     late = []
 
@@ -62,6 +62,9 @@ def consent():
             win("user32", "PostMessageW", I32, P, U32, P, P)(window, 0x466, P(2), None)  # click Decline
         return 0
     title, instruction, content, allow, decline = CONSENT_TEXT
+    old = "Skončí po 30 minutách nečinnosti nebo když" if CZECH else "It ends after 30 idle minutes, or when"
+    new = ("Skončí po {} minutách nečinnosti nebo když" if CZECH else "It ends after {} idle minutes, or when").format(idle_minutes)
+    content = content.replace(old, new if idle_minutes else ("Skončí, když" if CZECH else "It ends when"))
     buttons = (Button * 2)(Button(100, allow), Button(2, decline))
     d = TaskDialog(size=C.sizeof(TaskDialog), flags=0x808, title=title, icon=P(0xFFFF), instruction=instruction, content=content,
                    n_buttons=2, buttons=C.cast(buttons, P), default=2, callback=C.cast(callback, P))
@@ -449,17 +452,17 @@ class Desktop:
         win("user32", "SetProcessDpiAwarenessContext", I32, P)(P(-4))
         self.last_input = self.last_packet = 0
 
-    def connect(self, remote=None):
+    def connect(self, settings, remote=None):
         self.level = privilege(os.getpid())
         if not on_user_desktop():
             raise Error("the computer is locked, only the user can unlock it")
         self.only = win("kernel32", "CreateMutexW", P, P, I32, WSTR)(None, 0, "hands-desktop")  # until the process ends
         if C.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
             raise Error("another start is already waiting for the user's consent")
-        if not remote:
-            consent()
-        elif not REMOTE.exists():
+        if remote and not REMOTE.exists() and settings["consent"] != "never":
             raise Error("consent in the conversation is not allowed. Only the user may allow it: hands-desktop remote on")
+        if not remote and settings["consent"] != "never":
+            consent(settings["idle_minutes"])
         self.focus = Focus()
         self.icon = Icon()
 

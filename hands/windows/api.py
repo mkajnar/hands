@@ -208,7 +208,7 @@ class PipeServer:
                 return 0
             if code != 997:  # ERROR_IO_PENDING
                 raise OSError(code, name)
-        late = win("kernel32", "WaitForSingleObject", U32, P, U32)(self.event, int(seconds * 1000)) == 258
+        late = win("kernel32", "WaitForSingleObject", U32, P, U32)(self.event, 0xFFFFFFFF if seconds is None else int(seconds * 1000)) == 258
         if late:
             win("kernel32", "CancelIoEx", I32, P, P)(self.h, C.byref(o))
         ok = win("kernel32", "GetOverlappedResult", I32, P, P, P, I32)(self.h, C.byref(o), C.byref(n), 1)

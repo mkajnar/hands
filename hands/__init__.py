@@ -12,6 +12,39 @@ W, H = (2560, 1440) if sys.platform == "win32" else (1280, 800)  # the separate 
 class Error(Exception):
     pass
 
+SETTINGS = Path.home() / ".config/hands/settings.json"
+DEFAULTS = {"consent": "ask", "idle_minutes": 30, "remember_consent": True}
+
+
+def settings():
+    """The user's choices. Anything unreadable or unknown is an error, never a silently looser setting."""
+    import json
+    try:
+        chosen = json.loads(SETTINGS.read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
+        chosen = {}
+    except (OSError, ValueError) as e:
+        raise Error(f"{SETTINGS}: {e}")
+    if not isinstance(chosen, dict) or chosen.keys() - DEFAULTS.keys():
+        raise Error(f"{SETTINGS}: the only settings are {', '.join(DEFAULTS)}")
+    s = {**DEFAULTS, **chosen}
+    for key, ok, values in [("consent", s["consent"] in ("ask", "never"), '"ask" or "never"'),
+                            ("idle_minutes", type(s["idle_minutes"]) is int and s["idle_minutes"] >= 0, "a whole number, 0 = no limit"),
+                            ("remember_consent", type(s["remember_consent"]) is bool, "true or false")]:
+        if not ok:
+            raise Error(f"{SETTINGS}: {key} must be {values}")
+    return s
+
+
+def show_settings():
+    """Creates the file with the defaults, so that the user has something to edit, and says what applies."""
+    import json
+    s = settings()
+    if not SETTINGS.exists():
+        SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+        SETTINGS.write_text(json.dumps(s, indent=2) + "\n", encoding="utf-8")
+    return "\n".join([str(SETTINGS), *(f"{k}: {json.dumps(v)}" for k, v in s.items())])
+
 
 def this_system(module):
     """The half of a command that belongs to this operating system."""

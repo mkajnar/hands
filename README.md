@@ -119,16 +119,21 @@ From then on the agent asks you right in the conversation, with options to choos
 
 Hands cannot check that the agent really asked: with `on` you rely on the agent. That is why it is off after installation. The red dot next to the clock, the password guard and the refusal of administrators' windows stay, and a locked computer stays locked.
 
-### If it asks too often
+### Settings
 
-You give consent once per connection. The connection ends with `stop`, from the icon next to the clock or after 30 idle minutes. To be asked less often, change the code. Then end the connection and [install Hands again](#windows-11).
+`hands-desktop settings` creates `~/.config/hands/settings.json` and prints it. Edit the file yourself. A change applies from the next connection, so run `hands-desktop stop` first.
 
-| Option | What to change | What it means |
+| Setting | Values | What it does |
 |---|---|---|
-| **A longer connection**, recommended | in `hands/desktop.py` the line `IDLE = 30 * 60`, for example to `IDLE = 8 * 60 * 60` | It asks about once a day. Until then an agent can control the desktop even while you are away. The dialog will still mention 30 minutes, its text is in `hands/windows/desktop.py`. |
-| **Permanent consent**, not recommended | in `hands/windows/desktop.py`, in the method `connect`, delete the line `consent()` | It never asks. An agent can connect at any time and only the icon next to the clock shows it. |
+| `consent` | `"ask"` (default), `"never"` | `never`: the agent does not ask in the conversation, and Windows shows no dialog. Any agent can then connect at any time; on Windows only the icon next to the clock shows it. |
+| `idle_minutes` | `30` (default), `0` = no limit | How long an unused connection lasts. |
+| `remember_consent` | `true` (default), `false` | GNOME only. `false`: GNOME shows its dialog at every start. |
 
-This is for you to decide, not for the agent. The password guard and the refusal of administrators' windows keep working in both cases.
+```json
+{"consent": "never", "idle_minutes": 480, "remember_consent": true}
+```
+
+A wrong value or an unknown key stops `start` with an error. The password guard and the refusal of administrators' windows work with any setting.
 
 The dialog appears whether the agent runs as administrator or not. Still, run it **in a terminal without administrator rights**: an active administrator's terminal blocks even the pointer.
 

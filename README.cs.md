@@ -119,16 +119,21 @@ Agent se tě pak zeptá přímo v konverzaci a dá ti na výběr z možností. P
 
 Hands neumí ověřit, že se agent opravdu zeptal: se zapnutou volbou se spoléháš na něj. Po instalaci je proto vypnutá. Červená tečka u hodin, ochrana hesel i odmítání oken správce platí dál a zamčený počítač zůstane zamčený.
 
-### Když se ptá moc často
+### Nastavení
 
-Souhlas stačí potvrdit jednou za spojení. To končí příkazem `stop`, přes ikonu u hodin nebo po 30 minutách nečinnosti. Aby se ptal méně často, uprav kód. Po úpravě spojení ukonči a Hands [znovu nainstaluj](#windows-11).
+`hands-desktop settings` vytvoří `~/.config/hands/settings.json` a vypíše ho. Soubor uprav sám. Změna platí od dalšího připojení, takže nejdřív spusť `hands-desktop stop`.
 
-| Možnost | Co změnit | Co to znamená |
+| Nastavení | Hodnoty | Co dělá |
 |---|---|---|
-| **Delší spojení**, doporučené | v `hands/desktop.py` řádek `IDLE = 30 * 60`, třeba na `IDLE = 8 * 60 * 60` | Ptá se asi jednou denně. Do té doby může agent plochu ovládat, i když u počítače nejsi. Dialog bude dál psát o 30 minutách, text je v `hands/windows/desktop.py`. |
-| **Trvalý souhlas**, nedoporučené | v `hands/windows/desktop.py` v metodě `connect` smazat řádek `consent()` | Nezeptá se nikdy. Agent se může připojit kdykoli a poznáš to jen podle ikony u hodin. |
+| `consent` | `"ask"` (výchozí), `"never"` | `never`: agent se v konverzaci neptá a Windows neukážou dialog. Připojit se pak může kterýkoli agent kdykoli; na Windows to poznáš jen podle ikony u hodin. |
+| `idle_minutes` | `30` (výchozí), `0` = bez limitu | Jak dlouho vydrží nepoužívané spojení. |
+| `remember_consent` | `true` (výchozí), `false` | Jen GNOME. `false`: GNOME ukáže svůj dialog při každém startu. |
 
-Rozhodnout o tom máš ty, ne agent. Ochrana hesel a odmítání oken správce fungují v obou případech dál.
+```json
+{"consent": "never", "idle_minutes": 480, "remember_consent": true}
+```
+
+Chybná hodnota nebo neznámý klíč zastaví `start` s chybou. Ochrana hesel a odmítání oken správce fungují při každém nastavení.
 
 Dialog se ukáže, ať agent běží jako správce, nebo ne. Spouštěj ho ale radši **v terminálu bez práv správce**: aktivní správcovský terminál blokuje i pohyb myši.
 

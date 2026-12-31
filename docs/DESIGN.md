@@ -77,7 +77,7 @@ Before every mouse or keyboard command, and again after every 10 typed character
 
 ### Saved consent
 
-`hands-desktop` asks the portal for persistent consent (`persist_mode` 2) and stores the token with mode 0600. The daemon's socket has mode 0600 too, with no further authentication. Any program under the same account can therefore control the desktop. A stricter variant would drop `persist_mode` and ask every time. The icon in the top bar shows an active connection.
+`hands-desktop` asks the portal for persistent consent (`persist_mode` 2) and stores the token with mode 0600. The daemon's socket has mode 0600 too, with no further authentication. Any program under the same account can therefore control the desktop. The setting `remember_consent: false` drops `persist_mode`, so GNOME asks every time. `consent` and `idle_minutes` are in the same file, `~/.config/hands/settings.json`, which only the user edits. The icon in the top bar shows an active connection.
 
 ### Password guard
 
@@ -104,4 +104,3 @@ It asks GNOME Shell a single question, `GetMatches` for a visible password field
 1. Move to `libei` and drop the scale workaround.
 2. Try several monitors, and scales of 100, 125 and 200 % on a real desktop.
 3. Find elements by name on the real desktop too.
-4. Offer a stricter mode that asks for consent on every start.

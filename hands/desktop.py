@@ -12,20 +12,24 @@
   hands-desktop key ctrl+s [...]
   hands-desktop wait                  wait until the picture is still
   hands-desktop status | stop
+  hands-desktop settings              show the settings and their file; only the user edits it
+
+Settings, read at every start:
+  consent            "ask" (default) | "never": no question in the conversation, on Windows no dialog either
+  idle_minutes       30 (default), 0 = the connection lasts until stop
+  remember_consent   true (default) | false: GNOME asks at every start
 
 Join steps with --then to run them in one call; the first failure stops the rest:
   hands-desktop click 640 400 --then type "Hello" --then look -
 
 Coordinates are pixels of the full screenshot (logical points of the desktop).
 While the system asks for a password, mouse and keyboard commands are refused; only the user enters it.
-The connection ends after 30 idle minutes, or from the icon in the top bar (GNOME) or next to the clock (Windows).
+The connection ends when idle, or from the icon in the top bar (GNOME) or next to the clock (Windows).
 """
 import argparse, json, os, sys, time
-from hands import ROOT, Error, perform, picture, this_system, typed
+from hands import ROOT, Error, perform, picture, settings, show_settings, this_system, typed
 
 system = this_system("desktop")
-IDLE = 30 * 60
-
 
 def handle(p, read):
     """One request from the socket: returns the answer and, after stop, the reason to finish."""
@@ -49,11 +53,12 @@ def handle(p, read):
 def daemon(*options):
     p = system.Desktop()
     try:
-        p.connect(*options)
+        chosen = settings()
+        p.connect(chosen, *options)
     except Exception as e:
         print("ERROR", e, flush=True)
         sys.exit(1)
-    system.serve(lambda read: handle(p, read), IDLE)
+    system.serve(lambda read: handle(p, read), chosen["idle_minutes"] * 60 or None)
 
 
 def send(m, *args):
@@ -113,6 +118,7 @@ def main():
         q = sp.add_parser("remote"); q.add_argument("allowed", choices=["on", "off"]); q.set_defaults(f=lambda a: system.allow_remote(a.allowed == "on"))
     for n, f in [("stop", lambda: send("stop")), ("status", lambda: send("status"))]:
         sp.add_parser(n).set_defaults(f=lambda a, f=f: f())
+    sp.add_parser("settings").set_defaults(f=lambda a: show_settings())
     q = sp.add_parser("look"); q.add_argument("file", nargs="?", default=str(system.RT / "screenshot.png")); q.add_argument("--crop", type=numbers(4)); q.set_defaults(f=look)
     q = sp.add_parser("wait"); q.add_argument("--timeout", type=float, default=3, metavar="SECONDS"); q.set_defaults(f=lambda a: send("wait", a.timeout))
     q = sp.add_parser("click"); q.add_argument("x", type=int); q.add_argument("y", type=int)

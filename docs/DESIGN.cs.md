@@ -77,7 +77,7 @@ Před každým příkazem pro myš nebo klávesnici a při psaní znovu po každ
 
 ### Uložený souhlas
 
-`hands-desktop` žádá portál o trvalý souhlas (`persist_mode` 2) a token ukládá s právy 0600. Práva 0600 má i soket démona a další ověření už není. Plochu tedy může ovládat každý program pod stejným účtem. Přísnější varianta by `persist_mode` vynechala a ptala se pokaždé. Aktivní spojení ukazuje ikona v horní liště.
+`hands-desktop` žádá portál o trvalý souhlas (`persist_mode` 2) a token ukládá s právy 0600. Práva 0600 má i soket démona a další ověření už není. Plochu tedy může ovládat každý program pod stejným účtem. Nastavení `remember_consent: false` vynechá `persist_mode`, takže se GNOME ptá pokaždé. `consent` a `idle_minutes` jsou ve stejném souboru `~/.config/hands/settings.json`, který mění jen uživatel. Aktivní spojení ukazuje ikona v horní liště.
 
 ### Ochrana hesel
 
@@ -104,4 +104,3 @@ GNOME Shellu položí jedinou otázku, `GetMatches` na viditelné pole pro heslo
 1. Přejít na `libei` a zrušit obezličku s měřítkem.
 2. Vyzkoušet víc monitorů a měřítka 100, 125 a 200 % na skutečné ploše.
 3. Hledat prvky podle jména i na skutečné ploše.
-4. Nabídnout přísnější režim, který se ptá na souhlas při každém startu.
