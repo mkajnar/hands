@@ -122,6 +122,17 @@ class connect:
 
 
 # ---------- the daemon inside the session ----------
+def frozen(window):
+    """What to tell the agent about an application that has stopped reading its input, otherwise an empty text."""
+    if not win("user32", "IsHungAppWindow", I32, P)(window):
+        return ""
+    # After a while Windows shows a picture of the window instead of it; that one belongs to Windows.
+    pid = U32()
+    win("user32", "GetWindowThreadProcessId", U32, P, P)(win("user32", "HungWindowFromGhostWindow", P, P)(window) or window, C.byref(pid))
+    return (f"the application {window_title(window)!r} is not responding. Wait and try again, or end it, which loses its unsaved work: "
+            f"taskkill /f /pid {pid.value}")
+
+
 def browser(window):
     pid = U32()
     win("user32", "GetWindowThreadProcessId", U32, P, P)(window, C.byref(pid))
@@ -238,6 +249,16 @@ class Screen(Desktop):
         text, self.announced = self.read_dialog()
         return text
 
+    @staticmethod
+    def must_respond(window):
+        """A frozen application would carry out everything at once later, when the agent no longer counts on it."""
+        if window and (problem := frozen(window)):
+            raise Error("nothing was sent, " + problem)
+
+    def at(self, x, y):
+        """The top-level window under the point."""
+        return win("user32", "GetAncestor", P, P, U32)(win("user32", "WindowFromPoint", P, Point)(Point(x, y)), 2)
+
     def no_surprise(self):
         """A dialog can appear just after the previous command. Enter meant for something else must not confirm it."""
         text, which = self.read_dialog()
@@ -250,6 +271,8 @@ class Screen(Desktop):
         if not (windows := self.windows()):
             return "", None
         window, name, out = self.top(windows), C.create_unicode_buffer(256), []
+        if problem := frozen(window):  # asking it about its elements would take long
+            return problem, None
         win("user32", "GetClassNameW", I32, P, P, I32)(window, name, 256)
         owner = win("user32", "GetWindow", P, P, U32)(window, 4)
         with self.cache(7) as whole:
@@ -272,6 +295,8 @@ class Screen(Desktop):
         buttons = [e[0] for e in out if e[2] == "button" and e[0] and e[5] and out[e[9]][2] != "title bar" and (e[9] == 0 or not files)]
         fields = [] if files else [e[0] for e in out if e[2] == "entry" and e[0] and e[0] not in text]
         title = title or window_title(window)
+        if not buttons and any(role == "menu item" for _, _, role, *_ in out):
+            return "", None  # an open menu
         return (f"dialog {title!r}" + (": " + " ".join(dict.fromkeys(text))[:400] if text else "")
                 + (f"\n  fields: {', '.join(dict.fromkeys(fields))}" if fields else "")
                 + (f"\n  buttons: {', '.join(dict.fromkeys(buttons))}" if buttons else "")), (window, title, *buttons)
@@ -290,11 +315,14 @@ class Screen(Desktop):
             p = subprocess.Popen(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         end = time.monotonic() + 8
         while time.monotonic() < end:
-            if new := [w for w in self.windows() if w[0] not in before]:
-                if win("user32", "GetForegroundWindow", P)() in before | {None, win("user32", "GetShellWindow", P)()}:
-                    self.activate(new[-1][0])  # otherwise the keys would still go to the previous application
+            if any(w[0] not in before for w in self.windows()):
                 # The first pause in drawing is not the end: a browser throws away what it gets before its first page.
                 self.settle(quiet=0.4, first=0.4, longest=1.5)
+                # Without this the keys would still go to the previous application. Sooner the new one could ignore it.
+                new = [w[0] for w in self.windows() if w[0] not in before and not w[5]]
+                if new and win("user32", "GetForegroundWindow", P)() not in new:
+                    self.activate(new[-1])
+                    self.settle()
                 return f"launched, pid {p.pid}"
             if p.poll():
                 raise Error(f"the application exited at once with code {p.returncode}, see {session.DAEMON_LOG}")
@@ -308,6 +336,7 @@ class Screen(Desktop):
         return file
 
     def click(self, x, y, button=1, n=1):
+        self.must_respond(self.at(x, y))
         before = self.shot()
         super().click(x, y, button == 3, n == 2)
         self.settle(before=before)
@@ -319,12 +348,14 @@ class Screen(Desktop):
         self.settle(before=before)
 
     def wheel(self, x, y, direction, count):
+        self.must_respond(self.at(x, y))
         before = self.shot()
         super().scroll(direction, count, (x, y))
         self.settle(quiet=0.12, longest=2, before=before)  # smooth scrolling
         self.scrolled = time.monotonic()
 
     def drag(self, a, b):
+        self.must_respond(self.at(*a))
         before = self.shot()
         super().drag(a, b)
         self.settle(before=before)
@@ -332,6 +363,7 @@ class Screen(Desktop):
 
     def type(self, text):
         self.ready_for_keys()
+        self.must_respond(self.top(self.windows()))
         self.no_surprise()
         before = self.shot()
         super().type(text)
@@ -339,6 +371,7 @@ class Screen(Desktop):
 
     def keys(self, shortcuts):
         self.ready_for_keys()
+        self.must_respond(self.top(self.windows()))
         self.no_surprise()
         before = self.shot()
         super().keys(shortcuts)
@@ -373,6 +406,8 @@ class Screen(Desktop):
         uia, out = self.focus.uia, []
         with self.cache(7) as whole, self.cache(3) as level:  # the whole subtree; the element and its children
             for window, *_ in reversed(self.windows()):
+                if frozen(window):
+                    continue
                 # One element that does not answer spoils the whole subtree, for example the list of tabs in Notepad. Such a
                 # window is read level by level, without what is inside that element.
                 for cache in (level,) if window in self.stuck else (whole, level):

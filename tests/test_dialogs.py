@@ -3,7 +3,7 @@ import sys, time, unittest
 from common import WINDOWS, OnScreen
 
 APPLICATION = '''
-import ctypes, sys, tkinter
+import ctypes, sys, time, tkinter
 from tkinter import filedialog, simpledialog
 root = tkinter.Tk()
 root.title("Dialog test")
@@ -25,6 +25,10 @@ root.bind("<F3>", lambda e: ask("two"))
 root.bind("<F5>", lambda e: ask("own"))
 root.bind("<F6>", lambda e: ask("save"))
 root.bind("<F7>", lambda e: root.after(1500, ask, "question"))
+root.bind("<F8>", lambda e: time.sleep(9))
+root.bind("<Button-3>", lambda e: menu.tk_popup(e.x_root, e.y_root))
+menu = tkinter.Menu(root, tearoff=False)
+menu.add_command(label="Only a menu")
 root.bind("<Key>", lambda e: said.write(f"key {e.keysym}\\n"))
 root.mainloop()
 '''
@@ -84,6 +88,20 @@ class Dialogs(OnScreen):
         self.assertIn("dialog 'Name'", self.hands("key", "f5"))
         self.assertNotIn("dialog", self.hands("type", "Žofie", "--enter"))
         self.heard("own Žofie")
+
+    def test_menu_is_not_a_dialog(self):
+        self.assertNotIn("dialog", self.hands("click", "400,400", "--right"))
+        self.assertNotIn("dialog", self.hands("key", "esc"))
+
+    def test_frozen_application(self):
+        self.hands("key", "f8")
+        self.wait(lambda: "is not responding" in self.hands("status"), "Windows to notice", 9)  # it takes 5 s
+        for command in (("key", "a"), ("type", "a"), ("click", "400,400")):
+            self.assertIn("nothing was sent", self.hands(*command, ok=False))
+        self.wait(lambda: "is not responding" not in self.hands("status"), "the application to recover", 9)
+        self.hands("key", "b")
+        self.heard("key b")
+        self.assertNotIn("key a", self.said.read_text(encoding="utf-8"))
 
     def test_saving_a_file(self):
         self.hands("key", "f6")
