@@ -465,7 +465,7 @@ class Input:
         name = self.KEYS.get(key.lower(), key)
         if key[:1] == "f" and key[1:].isdigit():
             name = key.upper()
-        sym = ord(key) if len(key) == 1 else self._sym(name)
+        sym = keysym(key) if len(key) == 1 else self._sym(name)
         if bad or sym not in self.map:
             raise Error(f"unknown key: {text}")
         self.focus()

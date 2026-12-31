@@ -84,16 +84,19 @@ def c_find(a):
 @acts
 def c_wait(a):
     if not a.text:
-        still = system.connect(system.load()).settle(0.5, 0.5, a.timeout or 3)
+        if a.gone:
+            raise Error("--gone needs the text that should disappear")
+        still = system.connect(system.load()).settle(0.5, 0.5, 3 if a.timeout is None else a.timeout)
         return "the picture is still" if still else "the picture keeps changing"
-    end = time.monotonic() + (a.timeout or 10)
+    timeout = 10 if a.timeout is None else a.timeout
+    end = time.monotonic() + timeout
     while True:
         found = [p for p in search(a.text) if centre(p)]
         if bool(found) != a.gone:
             system.connect(system.load()).settle(0.1, 0.1)  # elements can be ahead of the picture
             return "\n".join(map(describe, found)) or f"gone: {a.text}"
         if time.monotonic() > end:
-            raise Error(f"{a.text!r} is {'still' if a.gone else 'not'} visible after {a.timeout or 10:g} s")
+            raise Error(f"{a.text!r} is {'still' if a.gone else 'not'} visible after {timeout:g} s")
         time.sleep(0.1)
 
 

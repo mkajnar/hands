@@ -50,7 +50,36 @@ def handle(p, read):
         return ["error", str(e)], None
 
 
+def lock():
+    """Held by a daemon from its start until the first request reaches it, so that only one asks for consent.
+    Returns the open file, or None when another process holds it. The system releases it when the process ends."""
+    system.RT.mkdir(mode=0o700, parents=True, exist_ok=True)
+    f = open(system.RT / "starting.lock", "a")
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
+
+
+def starting():
+    """Is some daemon still waiting for the answer?"""
+    if f := lock():
+        f.close()
+    return not f
+
+
 def daemon(*options):
+    if not (starting_lock := lock()):
+        print("ERROR another start is already waiting for consent", flush=True)
+        sys.exit(1)
     p = system.Desktop()
     try:
         chosen = settings()
@@ -58,7 +87,10 @@ def daemon(*options):
     except Exception as e:
         print("ERROR", e, flush=True)
         sys.exit(1)
-    system.serve(lambda read: handle(p, read), chosen["idle_minutes"] * 60 or None)
+    def serve_request(read):
+        starting_lock.close()  # a request has arrived, so the connection can be found by its socket
+        return handle(p, read)
+    system.serve(serve_request, chosen["idle_minutes"] * 60 or None)
 
 
 def send(m, *args):
@@ -76,12 +108,18 @@ def start(*options):
         return send("status")
     except Error:
         pass
-    d = system.launch([sys.executable, "-I", str(ROOT / "bin/hands-desktop"), "_daemon", *options])
-    while d.poll() is None:
+    # A command can be killed while its daemon still waits for consent: the next start joins it, no second dialog.
+    d = None if starting() else system.launch([sys.executable, "-I", str(ROOT / "bin/hands-desktop"), "_daemon", *options])
+    while True:
+        over = d.poll() is not None if d else not starting()
         try:
             return send("status")
         except Error:
             pass
+        if over:
+            if not (d and starting()):  # ours gave way to one that started at the same moment
+                break
+            d = None
         time.sleep(0.2)
     raise Error("could not connect: " + system.LOG.read_text(encoding="utf-8", errors="replace").strip()[-600:])
 

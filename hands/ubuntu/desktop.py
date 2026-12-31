@@ -259,6 +259,8 @@ class Desktop:
                                meta.stride[0] if meta else len(data) // h, 1)
         if crop:
             x, y, cw, ch = crop
+            if cw <= 0 or ch <= 0 or x < 0 or y < 0 or x + cw > self.w or y + ch > self.h:
+                raise Error(f"the crop is outside the {self.w}x{self.h} desktop")
             k = w / self.w
             img = img.crop([round(n * k) for n in (x, y, x + cw, y + ch)])
         elif (w, h) != (self.w, self.h):
@@ -415,9 +417,16 @@ class Desktop:
         return f"connected, desktop {self.w}x{self.h}, consent {'saved' if self.saved else 'for this session only'}"
 
 
+bound = None  # inode of the socket this daemon listens on
+
+
 def finish(reason):
     print("finished:", reason, flush=True)
-    SOCK.unlink(missing_ok=True)
+    try:  # a newer daemon may have put its own socket there, that one stays
+        if SOCK.stat().st_ino == bound:
+            SOCK.unlink()
+    except OSError:
+        pass
     os._exit(0)
 
 
@@ -432,10 +441,12 @@ def launch(command):
 
 def serve(handle, idle):
     """Answer requests one by one; ends the process after stop or when idle."""
+    global bound
     SOCK.unlink(missing_ok=True)
     srv = socket.socket(socket.AF_UNIX)
     os.umask(0o177)
     srv.bind(str(SOCK))
+    bound = SOCK.stat().st_ino
     os.umask(0o077)
     srv.listen()
     srv.settimeout(idle)
