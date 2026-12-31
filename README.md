@@ -183,14 +183,17 @@ On the first start GNOME asks for consent. The other commands match `hands`, inc
 
 A skill teaches Claude Code when and how to use both commands. It comes in [English](skills/hands-en/SKILL.md) and in [Czech](skills/hands/SKILL.md), with the same content. Both expect this repository in `~/src/hands`.
 
-Install one of them, here the English one. For the Czech one, copy `skills/hands/SKILL.md` instead:
+Call it with `/hands <task>`. A second, short skill adds `/hands-desktop <task>`, which goes straight to the real desktop ([English](skills/hands-desktop-en/SKILL.md), [Czech](skills/hands-desktop/SKILL.md)). It needs the first one.
+
+Install both in one language, here in English. For Czech, copy from `skills/hands` and `skills/hands-desktop` instead:
 
 ```sh
-mkdir -p ~/.claude/skills/hands
+mkdir -p ~/.claude/skills/hands ~/.claude/skills/hands-desktop
 cp skills/hands-en/SKILL.md ~/.claude/skills/hands/
+cp skills/hands-desktop-en/SKILL.md ~/.claude/skills/hands-desktop/
 ```
 
-Claude Code reads only the copy in `~/.claude/skills`, so repeat this after every change of the skill.
+Claude Code reads only the copies in `~/.claude/skills`, so repeat this after every change of the skills.
 
 ## Local models
 

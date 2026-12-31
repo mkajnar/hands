@@ -183,14 +183,17 @@ Při prvním startu požádá GNOME o souhlas. Ostatní příkazy jsou stejné j
 
 Skill naučí Claude Code, kdy a jak oba příkazy používat. Je [česky](skills/hands/SKILL.md) i [anglicky](skills/hands-en/SKILL.md) a obsah je stejný. Obě verze čekají tenhle repozitář v `~/src/hands`.
 
-Nainstaluj jednu z nich, tady českou. Pro anglickou zkopíruj místo toho `skills/hands-en/SKILL.md`:
+Vyvoláš ho přes `/hands <úkol>`. Druhý, krátký skill přidává `/hands-desktop <úkol>`, který jde rovnou na skutečnou plochu ([česky](skills/hands-desktop/SKILL.md), [anglicky](skills/hands-desktop-en/SKILL.md)). Bez prvního nefunguje.
+
+Nainstaluj oba v jednom jazyce, tady česky. Pro angličtinu kopíruj ze složek `skills/hands-en` a `skills/hands-desktop-en`:
 
 ```sh
-mkdir -p ~/.claude/skills/hands
+mkdir -p ~/.claude/skills/hands ~/.claude/skills/hands-desktop
 cp skills/hands/SKILL.md ~/.claude/skills/hands/
+cp skills/hands-desktop/SKILL.md ~/.claude/skills/hands-desktop/
 ```
 
-Claude Code čte jen kopii v `~/.claude/skills`, proto to po každé změně skillu zopakuj.
+Claude Code čte jen kopie v `~/.claude/skills`, proto to po každé změně skillů zopakuj.
 
 ## Lokální modely
 
