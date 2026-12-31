@@ -6,7 +6,7 @@ import importlib, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-W, H = 1280, 800  # the virtual screen
+W, H = (2560, 1440) if sys.platform == "win32" else (1280, 800)  # the separate screen
 
 
 class Error(Exception):

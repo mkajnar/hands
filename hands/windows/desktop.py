@@ -19,6 +19,7 @@ KEYS = {"enter": 0x0D, "esc": 0x1B, "space": 0x20, "tab": 0x09, "backspace": 0x0
 SIGNS = {"plus": "+", "minus": "-", "comma": ",", "period": ".", "slash": "/"}
 EXTENDED = {0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2C, 0x2D, 0x2E, 0x5B, 0x5D}
 WHEEL = {"up": (0x0800, 120), "down": (0x0800, -120), "left": (0x1000, -120), "right": (0x1000, 120)}
+PACKET = 0.03  # seconds between characters that have no key
 CZECH = win("kernel32", "GetUserDefaultUILanguage", U16)() & 0x3FF == 5
 CONSENT_TEXT = ((
     "Hands: povolit ovládání této plochy?",
@@ -303,8 +304,23 @@ class hold:
                 HELD.pop()
 
 
-def characters(text):
-    """Text -> one list of events per character. It does not depend on the keyboard layout."""
+def keyboard_layout():
+    """The layout of the active window, or None when keys would not give the letters printed on them."""
+    thread = win("user32", "GetWindowThreadProcessId", U32, P, P)(win("user32", "GetForegroundWindow", P)(), None)
+    layout = win("user32", "GetKeyboardLayout", P, U32)(thread)
+    caps_lock = win("user32", "GetKeyState", C.c_int16, I32)(0x14) & 1
+    return None if caps_lock or win("imm32", "ImmIsIME", I32, P)(layout) else layout
+
+
+def key_for(ch, layout):
+    """(virtual key, state of Shift, Ctrl and Alt as bits 1, 2 and 4), or None when the layout has no single key for it."""
+    code = win("user32", "VkKeyScanExW", C.c_int16, U16, P)(ord(ch), layout) if ord(ch) < 0x10000 else -1
+    return None if code == -1 else (code & 0xFF, code >> 8)
+
+
+def characters(text, layout=None):
+    """Text -> one list of events per character. With a layout, characters that have a key are typed by that key; the
+    others do not depend on the layout, but applications can take them late, see Desktop.type."""
     out = []
     for ch in text.replace("\r\n", "\n"):
         if ch in "\n\t":
@@ -312,9 +328,12 @@ def characters(text):
             out.append([key(vk), key(vk, True)])
         elif ord(ch) < 32 or ord(ch) == 127:
             raise Error(f"cannot type control character {ord(ch)}")
+        elif layout and (k := key_for(ch, layout)) and k[1] in (0, 1):
+            shift = [0x10] * k[1]
+            out.append([*map(key, shift), key(k[0]), key(k[0], True), *(key(vk, True) for vk in shift)])
         else:
             units = memoryview(ch.encode("utf-16-le", "surrogatepass")).cast("H")
-            out.append([KeyInput(0, u, flags) for flags in (4, 6) for u in units])
+            out.append([KeyInput(0, u, flags) for u in units for flags in (4, 6)])
     return out
 
 
@@ -334,13 +353,12 @@ def shortcut(s, layout):
     plain = not {m.lower() for m in mods} - {"shift"}
     if held and k.isascii() and k.isalnum():
         return [*held, ord(k.upper())], plain
-    code = win("user32", "VkKeyScanExW", C.c_int16, U16, P)(ord(k), layout) if ord(k) < 0x10000 else -1
-    if code == -1:
+    if not (found := key_for(k, layout)):
         if held:
             raise Error(f"the active keyboard layout has no key {k}")
         return characters(k)[0], True
-    extra = [vk for bit, vk in ((1, 0x10), (2, 0x11), (4, 0x12)) if code >> 8 & bit and vk not in held]
-    return [*held, *extra, code & 0xFF], plain
+    extra = [vk for bit, vk in ((1, 0x10), (2, 0x11), (4, 0x12)) if found[1] & bit and vk not in held]
+    return [*held, *extra, found[0]], plain
 
 
 # ---------- eyes ----------
@@ -397,7 +415,7 @@ class Desktop:
         sys.stdout = sys.stderr = open(LOG, "w", encoding="utf-8", buffering=1)
         # Real pixels everywhere; places are converted from logical points in one spot, pixel().
         win("user32", "SetProcessDpiAwarenessContext", I32, P)(P(-4))
-        self.last_input = 0
+        self.last_input = self.last_packet = 0
 
     def connect(self):
         self.level = privilege(os.getpid())
@@ -573,7 +591,7 @@ class Desktop:
         self.last_input = time.monotonic()
 
     def type(self, text):
-        plan = characters(text)
+        plan = characters(text, keyboard_layout())
         answer = in_window(win("user32", "GetForegroundWindow", P)())
         for i, events in enumerate(plan):
             if i % 10 == 0:
@@ -583,10 +601,20 @@ class Desktop:
                 self.keyboard_guard(note)
             if i and i == len(plan) - 1 and text.endswith("\n"):
                 self.check_typed(text[:-1])
-            self.send(*events)
+            self.send_character(events)
             # A field that starts suggesting after the first character can swallow those that come meanwhile.
             time.sleep(0.002 if i else 0.2)
         return answer
+
+    def send_character(self, events):
+        """A character without a key: the application only learns that there is one and fetches it later. If the next one
+        came before that, it would get that one twice, which is what Notepad did."""
+        if events[0].key:
+            return self.send(*events)
+        for down, up in zip(events[::2], events[1::2]):
+            time.sleep(max(0, self.last_packet + PACKET - time.monotonic()))
+            self.send(down, up)
+            self.last_packet = time.monotonic()
 
     def check_typed(self, text):
         """Before the final Enter. Fields that do not tell their text, or hide it, cannot be checked."""
@@ -605,7 +633,7 @@ class Desktop:
         for codes, plain in plan:
             self.keyboard_guard("nothing more was pressed", plain)
             if isinstance(codes[0], KeyInput):
-                self.send(*codes)
+                self.send_character(codes)
             else:
                 with hold(*((key(vk), key(vk, True)) for vk in codes)):
                     time.sleep(0.005)

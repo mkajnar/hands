@@ -62,6 +62,25 @@ def child_session():
     return n.value
 
 
+def startup_programs(session, skip):
+    """Tell Explorer of one session that it has already run the programs that start on sign-in, or take that back.
+
+    They already run on the user's desktop; a second copy only opens windows and asks for things. Explorer keeps these
+    marks for each session apart, in keys that disappear with a restart, so the user's own sign-in is not affected."""
+    for name in ("StartupHasBeenRun", "RunStuffHasBeenRun"):
+        path = f"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\SessionInfo\\{session}\\{name}"
+        if skip:
+            key = P()
+            error = win("advapi32", "RegCreateKeyExW", I32, P, WSTR, U32, P, U32, U32, P, P, P)(
+                P(0x80000001), path, 0, None, 1, 0x20006, None, C.byref(key), None)  # HKCU, REG_OPTION_VOLATILE, KEY_WRITE
+            if error:
+                print(f"programs that start on sign-in will run in the session: error {error}")
+            else:
+                win("advapi32", "RegCloseKey", I32, P)(key)
+        else:
+            win("advapi32", "RegDeleteKeyW", I32, P, WSTR)(P(0x80000001), path)
+
+
 # ---------- COM objects that are controlled by names ----------
 class Variant(C.Structure):
     class Value(C.Union):
@@ -199,7 +218,7 @@ def open_session(root):
         if (hr := extended.call(3, (P, bstr(name)), (P, C.byref(v)))) < 0:
             raise Error(f"{name}: error 0x{hr & 0xffffffff:08x}")
     control.do("Connect")
-    return control
+    return control, window
 
 
 def clean_up():
@@ -211,10 +230,13 @@ def clean_up():
 
 
 def watch(state):
-    """While Windows asks for the password, the main thread is stuck in that dialog. End from here if it does not react."""
+    """What must not wait for the main thread, which is stuck in the dialog while Windows asks for the password."""
     begun = time.monotonic()
     while True:
         time.sleep(0.2)
+        if not state["session"] and (session := child_session()):
+            startup_programs(session, skip=True)  # Explorer starts there a few seconds later
+            state["session"] = session
         late = not state["ready"] and time.monotonic() > begun + SIGN_IN
         if late or STOP.exists():
             time.sleep(3 if state["ready"] else 1)
@@ -235,17 +257,22 @@ def host():
     import tkinter
     win("user32", "SetProcessDpiAwarenessContext", I32, P)(P(-4))
     win("ole32", "OleInitialize", I32, P)(None)
-    root, closed, state = tkinter.Tk(), [], {"ready": False}
+    root, closed, state = tkinter.Tk(), [], {"ready": False, "session": None}
     threading.Thread(target=watch, args=(state,), daemon=True).start()
     root.title("Hands")
-    root.geometry(f"{W}x{H}+60+60")
-    root.resizable(False, False)
+    # The session keeps its size; the control shrinks the picture (SmartSizing) when the user's monitor is smaller.
+    part = min(1, 0.8 * root.winfo_screenwidth() / W, 0.8 * root.winfo_screenheight() / H)
+    root.geometry(f"{int(W * part)}x{int(H * part)}+60+60")
+    root.aspect(W, H, W, H)
     root.protocol("WM_DELETE_WINDOW", lambda: closed.append("the user closed the window"))
     root.update()
     session = None
     try:
         _, task = register_task()
-        control = open_session(root)
+        control, inside = open_session(root)
+        move = win("user32", "MoveWindow", I32, P, I32, I32, I32, I32, I32)
+        root.bind("<Configure>", lambda e: e.widget is root and move(inside, 0, 0, e.width, e.height, 1))
+        move(inside, 0, 0, root.winfo_width(), root.winfo_height(), 1)
         begun, next_try, next_run, started, ready, last = time.monotonic(), 0, 0, 0, False, ""
         while not closed:
             for _ in range(20):
@@ -287,6 +314,8 @@ def host():
         while child_session() and time.monotonic() < end:
             root.update()
             time.sleep(0.05)
+        if state["session"]:
+            startup_programs(state["session"], skip=False)
         STOP.unlink(missing_ok=True)
         sys.stdout.flush()
         os._exit(0)  # without tidying up: the Remote Desktop control could crash while doing so

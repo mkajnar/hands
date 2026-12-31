@@ -2,11 +2,11 @@
 
 hands/screen.py uses: load, start, stop, status, run, look, elements and connect. Commands return the text to print.
 """
-import ctypes as C, json, os, shutil, subprocess, sys, time, traceback, winreg
+import ctypes as C, json, os, shutil, subprocess, sys, threading, time, traceback, winreg
 from pathlib import Path
 from hands import H, W, Error, png
 from hands.windows import session
-from hands.windows.api import I32, P, U32, Com, PipeServer, privilege, start_ordinary, win
+from hands.windows.api import I32, P, U32, WSTR, Com, PipeServer, privilege, start_ordinary, win
 from hands.windows.desktop import (KEYS, Desktop, Focus, Point, on_user_desktop, password_prompt, window_title)
 
 RT, IDLE = session.RT, 30 * 60
@@ -138,8 +138,9 @@ class Screen(Desktop):
 
     def __init__(self):
         win("user32", "SetProcessDpiAwarenessContext", I32, P)(P(-4))
-        self.last_input, self.scrolled, self.level = 0, 0, privilege(os.getpid())
-        self.focus, self.known = Focus(), set()
+        self.last_input = self.last_packet = self.scrolled = 0
+        self.level = privilege(os.getpid())
+        self.focus, self.known, self.stuck = Focus(), set(), set()
 
     # --- waiting for the picture ---
     def shot(self):
@@ -277,18 +278,24 @@ class Screen(Desktop):
 
     def read_elements(self):
         uia, out = self.focus.uia, []
-        with Com(uia.get(20, P)) as cache:  # CreateCacheRequest
-            for prop in (30001, self.NAME, self.TYPE, self.ENABLED, self.PASSWORD, self.OFFSCREEN, self.VALUE, *self.ACTIONS):
-                cache.call(3, (I32, prop))
-            cache.call(7, (I32, 7))  # the whole subtree
-            for window in reversed(self.windows()):
-                p = P()
-                if uia.call(10, (P, window[0]), (P, cache.p), (P, C.byref(p))) >= 0 and p.value:  # ElementFromHandleBuildCache
-                    with Com(p.value) as e:
-                        self.walk(e, window[0], None, 0, out)
+        with Com(uia.get(20, P)) as whole, Com(uia.get(20, P)) as level:  # CreateCacheRequest
+            for cache, scope in ((whole, 7), (level, 3)):  # the whole subtree; the element and its children
+                for prop in (30001, self.NAME, self.TYPE, self.ENABLED, self.PASSWORD, self.OFFSCREEN, self.VALUE, *self.ACTIONS):
+                    cache.call(3, (I32, prop))
+                cache.call(7, (I32, scope))
+            for window, *_ in reversed(self.windows()):
+                # One element that does not answer spoils the whole subtree, for example the list of tabs in Notepad. Such a
+                # window is read level by level, without what is inside that element.
+                for cache in (level,) if window in self.stuck else (whole, level):
+                    p = P()
+                    if uia.call(10, (P, window), (P, cache.p), (P, C.byref(p))) >= 0 and p.value:  # ElementFromHandleBuildCache
+                        with Com(p.value) as e:
+                            self.walk(e, window, None, 0, out, level if cache is level else None)
+                        break
+                    self.stuck.add(window)
         return out
 
-    def walk(self, e, window, parent, depth, out):
+    def walk(self, e, window, parent, depth, out, level=None):
         if depth > 60 or len(out) > 5000:
             return
         kind, off = variant_value(e, 12, self.TYPE), variant_value(e, 12, self.OFFSCREEN)
@@ -312,9 +319,18 @@ class Screen(Desktop):
         with Com(children.value) as list_:
             for i in range(min(list_.get(3, I32), 500)):
                 p = P()
-                if list_.call(4, (I32, i), (P, C.byref(p))) >= 0 and p.value:
-                    with Com(p.value) as child:
-                        self.walk(child, window, me, depth + 1, out)
+                if list_.call(4, (I32, i), (P, C.byref(p))) < 0 or not p.value:
+                    continue
+                with Com(p.value) as child:
+                    more, place = P(), (window, *out[me][2:7], i)  # asking the silent element takes a second, so ask once
+                    if level and place not in self.stuck:
+                        if child.call(9, (P, level.p), (P, C.byref(more))) < 0:  # BuildUpdatedCache
+                            self.stuck.add(place)
+                    if more.value:
+                        with Com(more.value) as child_with_children:
+                            self.walk(child_with_children, window, me, depth + 1, out, level)
+                    else:
+                        self.walk(child, window, me, depth + 1, out, level)
 
 
 COMMANDS = {"status", "run", "look", "click", "hover", "wheel", "drag", "type", "keys", "settle", "windows", "elements"}
@@ -337,6 +353,15 @@ def handle(screen, read):
         return ["error", f"{type(e).__name__}: {e}"]
 
 
+def close_complaint():
+    """Windows starts its Resume feature in every session, but it can run only once, so the second one complains."""
+    title = os.environ["SystemRoot"] + "\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\CrossDeviceResume.exe"
+    while True:
+        if window := win("user32", "FindWindowW", P, WSTR, WSTR)("#32770", title):
+            win("user32", "PostMessageW", I32, P, U32, P, P)(window, 0x10, None, None)  # WM_CLOSE
+        time.sleep(0.3)
+
+
 def daemon():
     sys.stdout = sys.stderr = open(session.DAEMON_LOG, "w", encoding="utf-8", buffering=1)
     try:
@@ -346,6 +371,7 @@ def daemon():
             if time.monotonic() > end:
                 raise Error("the desktop of the session did not appear")
             time.sleep(0.1)
+        threading.Thread(target=close_complaint, daemon=True).start()
         screen = Screen()
         size = win("user32", "GetSystemMetrics", I32, I32)
         if (size(0), size(1)) != (W, H):
