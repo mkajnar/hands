@@ -333,9 +333,18 @@ def gives(k, layout):
     return out[:n] if n > 0 else ""  # nothing for a dead key
 
 
-def characters(text, layout=None):
+def is_hotkey(vk):
+    """Ctrl+Alt with this key, which is the same as AltGr, already belongs to some application."""
+    if win("user32", "RegisterHotKey", I32, P, I32, U32, U32)(None, 1, 3, vk):
+        win("user32", "UnregisterHotKey", I32, P, I32)(None, 1)
+        return False
+    return True
+
+
+def characters(text, layout=None, altgr=False):
     """Text -> one list of events per character. With a layout, characters that have a key are typed by that key; the
-    others do not depend on the layout, but applications can take them late, see Desktop.type."""
+    others do not depend on the layout, but applications can take them late, see Desktop.send_character. Keys with AltGr
+    are used only with `altgr`: on a Czech keyboard ] is Ctrl+Alt+G, which opens the search of Google Drive."""
     out = []
     for ch in text.replace("\r\n", "\n"):
         if ch in "\n\t":
@@ -343,7 +352,8 @@ def characters(text, layout=None):
             out.append([key(vk), key(vk, True)])
         elif ord(ch) < 32 or ord(ch) == 127:
             raise Error(f"cannot type control character {ord(ch)}")
-        elif layout and (k := key_for(ch, layout)) and k[1] in MODIFIERS and gives(k, layout) == ch:
+        elif (layout and (k := key_for(ch, layout)) and k[1] in MODIFIERS and gives(k, layout) == ch
+              and (k[1] != 6 or altgr and not is_hotkey(k[0]))):
             shift = MODIFIERS[k[1]]
             out.append([*map(key, shift), key(k[0]), key(k[0], True), *(key(vk, True) for vk in shift)])
         else:
@@ -368,7 +378,7 @@ def shortcut(s, layout):
     plain = not {m.lower() for m in mods} - {"shift"}
     if held and k.isascii() and k.isalnum():
         return [*held, ord(k.upper())], plain
-    if not (found := key_for(k, layout)):
+    if not (found := key_for(k, layout)) or not held and found[1] & 6:  # AltGr could start a shortcut, see characters()
         if held:
             raise Error(f"the active keyboard layout has no key {k}")
         return characters(k)[0], True
@@ -426,6 +436,7 @@ class Bitmap:
 
 
 class Desktop:
+    ALTGR = False  # the applications of the user listen to shortcuts, some of them in ways that cannot be found out
     def __init__(self):
         sys.stdout = sys.stderr = open(LOG, "w", encoding="utf-8", buffering=1)
         # Real pixels everywhere; places are converted from logical points in one spot, pixel().
@@ -606,7 +617,7 @@ class Desktop:
         self.last_input = time.monotonic()
 
     def type(self, text):
-        plan = characters(text, keyboard_layout())
+        plan = characters(text, keyboard_layout(), self.ALTGR)
         answer = in_window(win("user32", "GetForegroundWindow", P)())
         for i, events in enumerate(plan):
             if i % 10 == 0:

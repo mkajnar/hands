@@ -154,6 +154,7 @@ def variant_value(e, slot, prop):
 
 
 class Screen(Desktop):
+    ALTGR = True  # Blender takes no other text than keys
     NAME, TYPE, ENABLED, PASSWORD, OFFSCREEN, VALUE = 30005, 30003, 30010, 30019, 30022, 30045
     ACTIONS = 30031, 30041, 30036, 30028  # Invoke, Toggle, SelectionItem and ExpandCollapse are available
 

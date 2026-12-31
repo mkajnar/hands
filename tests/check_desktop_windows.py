@@ -312,9 +312,9 @@ def main():
             report("a password dialog stops typing", "wants a password" in r.stderr and not new(n, "text"), r.stdout + r.stderr)
             r = tool("look", folder / "warning.png")
             report("a screenshot warns about the password", "WARNING" in r.stdout, r.stdout + r.stderr)
-            win("user32", "PostMessageW", I32, P, U32, P, P)(dialog, 0x10, None, None)  # WM_CLOSE
-            time.sleep(1)
-            report("the dialog is gone", tool("status").returncode == 0 and not win("user32", "IsWindowVisible", I32, P)(dialog))
+            others[-1].terminate()  # the dialog does not always obey WM_CLOSE
+            gone = wait(lambda: not win("user32", "IsWindowVisible", I32, P)(dialog))
+            report("the dialog is gone", gone and tool("status").returncode == 0)
     finally:
         for p in (w, *others):
             if p.poll() is None:
