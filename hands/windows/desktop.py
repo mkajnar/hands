@@ -322,6 +322,17 @@ def key_for(ch, layout):
 MODIFIERS = {0: [], 1: [0x10], 6: [0xA2, 0xA5]}  # nothing, Shift, or AltGr, which is the left Ctrl with the right Alt
 
 
+def gives(k, layout):
+    """The character the key types. VkKeyScanEx also names keys that need Caps Lock, on a Czech keyboard for capital Ž."""
+    state, out = (C.c_ubyte * 256)(), C.create_unicode_buffer(8)
+    for bit, vk in ((1, 0x10), (2, 0x11), (4, 0x12)):
+        state[vk] = 0x80 if k[1] & bit else 0
+    scan = win("user32", "MapVirtualKeyExW", U32, U32, U32, P)(k[0], 0, layout)
+    # 4: leave the state of the keyboard alone
+    n = win("user32", "ToUnicodeEx", I32, U32, U32, P, P, I32, U32, P)(k[0], scan, state, out, 8, 4, layout)
+    return out[:n] if n > 0 else ""  # nothing for a dead key
+
+
 def characters(text, layout=None):
     """Text -> one list of events per character. With a layout, characters that have a key are typed by that key; the
     others do not depend on the layout, but applications can take them late, see Desktop.type."""
@@ -332,7 +343,7 @@ def characters(text, layout=None):
             out.append([key(vk), key(vk, True)])
         elif ord(ch) < 32 or ord(ch) == 127:
             raise Error(f"cannot type control character {ord(ch)}")
-        elif layout and (k := key_for(ch, layout)) and k[1] in MODIFIERS:
+        elif layout and (k := key_for(ch, layout)) and k[1] in MODIFIERS and gives(k, layout) == ch:
             shift = MODIFIERS[k[1]]
             out.append([*map(key, shift), key(k[0]), key(k[0], True), *(key(vk, True) for vk in shift)])
         else:
