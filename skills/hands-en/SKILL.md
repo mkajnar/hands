@@ -1,6 +1,6 @@
 ---
 name: hands
-description: Controls applications on the user's computer (Ubuntu, GNOME) with the local tool Hands – screenshots, mouse and keyboard. The hands command works on a separate virtual screen, hands-desktop on the real desktop. Use it for /hands and whenever the user says "use Hands", "with Hands", "Hands Desktop" or "hands-desktop", or wants to click through or control a window or an application on their computer. Hands is a shell command, not an MCP connector.
+description: Controls applications on the user's computer (Ubuntu with GNOME; on Windows 11 only hands-desktop) with the local tool Hands – screenshots, mouse and keyboard. The hands command works on a separate virtual screen, hands-desktop on the real desktop. Use it for /hands and whenever the user says "use Hands", "with Hands", "Hands Desktop" or "hands-desktop", or wants to click through or control a window or an application on their computer. Hands is a shell command, not an MCP connector.
 argument-hint: "[desktop] <task>"
 ---
 
@@ -20,6 +20,14 @@ Without a task, only run `status` of both variants, report the result briefly an
 ```
 
 It may not be in `PATH`, so call it by its full path. Below it is shortened to `hands` and `hands-desktop`. If this text and `--help` disagree, `--help` is right. Details: `~/src/hands/README.md` and `~/src/hands/docs/DESIGN.md`.
+
+**On Windows 11** there is only `hands-desktop` and it is in `PATH`, so call it by name. Nothing about `hands`, the virtual screen or the path `~/src/hands` applies there. Other differences:
+
+- `start` shows a dialog every time and waits up to 100 seconds for the user. Never click it for them.
+- `click`, `type` and `key` print the window that got the input. If it is not the one you expected, stop at once and tell the user. A chain that ends with `look -` does not print it.
+- The error "someone else is moving the mouse" means the user is using the computer. Stop and agree with them.
+- It refuses windows running as administrator and characters in a password field. Both are up to the user.
+- It types emoji too. Outside Bash, send text with quotes, `%` or `&` through standard input: `type -`.
 
 ## Which variant
 

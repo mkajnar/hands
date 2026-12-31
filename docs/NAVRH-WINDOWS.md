@@ -1,6 +1,6 @@
 # Návrh: Hands pro Ubuntu a Windows 11
 
-> **Stav: návrh z 29. 12. 2026. Nic z něj zatím na Windows neběželo.** Vychází z dokumentace Microsoftu, Googlu a UiPath a ze zkušeností projektu dsh-desktop-clone (odkazy na konci). Co z nich neplyne, je označeno jako *předpoklad* a ověří se v kroku 0 nebo v testech.
+> **Stav: návrh z 29. 12. 2026. Od 31. 12. 2026 je napsaný krok 2, `hands-desktop`; `hands` s podřízenou relací na Windows zatím neběžel.** Vychází z dokumentace Microsoftu, Googlu a UiPath a ze zkušeností projektu dsh-desktop-clone (odkazy na konci). Co z nich neplyne, je označeno jako *předpoklad* a ověří se v kroku 0 nebo v testech.
 
 ## Shrnutí
 
@@ -104,11 +104,11 @@ Instalace na Windows vyžádá práva správce jen pro povolení podřízených 
 hands/screen.py      společné pro hands: příkazy, výběr prvku podle názvu, hlášky
 hands/desktop.py     společné pro hands-desktop: příkazy, pravidla démona
 hands/ubuntu/        Xvfb, XTest, AT-SPI, portál GNOME
-hands/windows/       podřízená relace, SendInput, UI Automation (zatím chybí)
+hands/windows/       SendInput, UI Automation, roura (podřízená relace zatím chybí)
 bin/                 krátké spouštěče hands a hands-desktop
 tests/               společné testy
 install.sh           instalace na Ubuntu
-install.py           instalace na Windows (zatím chybí)
+install.py           instalace na Windows, zatím jen hands-desktop
 ```
 
 Společná je dnes asi čtvrtina kódu obou nástrojů. Je to ale ta část, kterou vidí agent: názvy příkazů, pravidlo „při více shodách nehádej“ a texty chyb. Kdyby existovala dvakrát, časem by se rozešla. Zbylé tři čtvrtiny volají systém a společné být nemohou.
@@ -145,7 +145,16 @@ Společná je dnes asi čtvrtina kódu obou nástrojů. Je to ale ta část, kte
 
 **Krok 1: rozdělení dnešního kódu (hotovo 29. 12. 2026).** Společná část a Ubuntu zvlášť, beze změny chování. Prošlo všech 17 testů `hands` i 17 kontrol `hands-desktop`.
 
-**Krok 2: `hands-desktop` na Windows.** Na podřízené relaci nezávisí a poběží i na Windows Home.
+**Krok 2: `hands-desktop` na Windows (napsáno 31. 12. 2026).** Na podřízené relaci nezávisí. Zbývá ověřit pole pro heslo v čerstvě spuštěném Chromu, Windows Home a jiné měřítko než 150 %. Proti návrhu se liší v tomhle:
+
+- **Souhlas ukazuje systémový dialog (`TaskDialogIndirect`), ne `tkinter`.** Vypadá jako ostatní okna Windows a Python kvůli němu nemusí mít Tk. Výchozí tlačítko je Odmítnout, takže náhodný Enter nic nepovolí.
+- **Démon se vzdá práv správce.** Agent často běží v terminálu spuštěném jako správce a démon by jeho práva zdědil. Spouští se proto s tokenem Průzkumníka (`CreateProcessWithTokenW`).
+- **Heslo se kontroluje po každých 10 znacích**, ne po 40. Kontrola trvá jednotky milisekund.
+- **V poli pro heslo projdou zkratky a klávesy jako Tab**, jen znaky ne. Jinak by z něj agent neodešel.
+- **Po každém pohybu se ověří, že kurzor je na místě.** Když myší hýbe i uživatel, příkaz skončí chybou a neklikne jinam.
+- **`click`, `type` a `key` vypíšou okno, do kterého vstup šel.** Při zkoušení text jednou skončil v cizím okně a z výstupu to nebylo poznat.
+
+Emoji jako dvojice kódů fungují. Že zabezpečenou plochu nejde otevřít, na skutečném zámku ani dotazu UAC ověřené není.
 
 **Krok 3: `hands` na Windows.** Okno s relací, start, stop a testy s Chromem.
 

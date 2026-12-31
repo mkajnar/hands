@@ -2,14 +2,14 @@
 
 [English](README.md) · **Česky**
 
-Oči, myš a klávesnice pro AI agenty na Ubuntu. Hands ovládá jakoukoli aplikaci z příkazové řádky, bez cloudové služby a bez dalšího účtu.
+Oči, myš a klávesnice pro AI agenty na Ubuntu a zčásti i na [Windows 11](#windows-11). Hands ovládá jakoukoli aplikaci z příkazové řádky, bez cloudové služby a bez dalšího účtu.
 
 ![Agent používá hands na virtuální obrazovce a hands-desktop na skutečné ploše, když uživatel souhlasí](docs/overview.svg)
 
 | Příkaz | Kde pracuje | K čemu je |
 |---|---|---|
 | `hands` | na oddělené virtuální obrazovce | práce na pozadí, která uživatele nikdy neruší |
-| `hands-desktop` | na skutečné ploše GNOME, se souhlasem uživatele | práce v oknech, která už má uživatel otevřená |
+| `hands-desktop` | na skutečné ploše, v GNOME nebo ve [Windows 11](#windows-11), se souhlasem uživatele | práce v oknech, která už má uživatel otevřená |
 
 Oba příkazy jsou čistý Python. Neobsahují žádný model a nic nerozhodují: agent se podívá na snímek, rozhodne se a pošle další příkaz.
 
@@ -55,6 +55,30 @@ sudo apt install xvfb xauth libxtst6 libxdamage1 python3-gi python3-pil gir1.2-a
 ```
 
 Pro odinstalaci smaž `~/.local/bin/hands`, `~/.local/bin/hands-desktop`, `~/.local/share/hands` a `~/.local/state/hands`. Pro aktualizaci smaž první tři a znovu spusť `./install.sh`.
+
+## Windows 11
+
+`hands-desktop` běží i na Windows 11, `hands` s oddělenou obrazovkou [zatím ne](docs/NAVRH-WINDOWS.md). Stačí mu [Python](https://www.python.org), nic dalšího:
+
+```powershell
+py install.py
+hands-desktop start
+```
+
+Pro odinstalaci smaž `~/.local/share/hands` a v `~/.local/bin` soubory `hands-desktop` a `hands-desktop.cmd`. Pro aktualizaci udělej totéž a znovu spusť `py install.py`.
+
+Příkazy jsou stejné jako na Ubuntu. Liší se tohle:
+
+- **Ptá se při každém startu** a nic neukládá. Dokud je připojený, svítí u hodin červená tečka (Windows ji můžou schovat pod šipku). Kliknutím na ni spojení ukončíš.
+- **Nikdy neběží jako správce**, ani když ho spustíš ze správcovského terminálu. Okna, která jako správce běží, odmítne, protože Windows by vstup potichu zahodily.
+- **Pozná pole pro heslo**, i na webu, pokud ho tak aplikace označí. Znaky do něj nenapíše. Dokud je vidět Zabezpečení Windows, dotaz na práva správce nebo zamčená obrazovka, odmítá všechny příkazy pro myš a klávesnici.
+- **Napíše jakýkoli znak**, i emoji, na jakémkoli rozložení klávesnice.
+- **Řekne, do kterého okna** klik nebo text šel.
+- **`type -`** přečte text ze standardního vstupu. PowerShell 5.1 totiž v argumentech poškodí uvozovky a `cmd` si vykládá `%` a `&`.
+
+Souhlas je zdvořilost, ne zámek: Windows dovolí každému programu téhož uživatele vidět obrazovku a posílat vstup, s Hands i bez něj.
+
+Na skutečné ploše to zkontroluje `py tests\check_desktop_windows.py`. Zabere obrazovku asi na 40 sekund.
 
 ## Virtuální obrazovka
 
@@ -178,7 +202,8 @@ bin/hands-desktop stop
 
 ## Známá omezení
 
-- Vyzkoušené je jen GNOME, jeden monitor a české rozložení klávesnice. Měřítka 100, 125 a 200 % jsou vyzkoušená jen v odděleném GNOME.
+- Na Windows je vyzkoušený jen jeden počítač s jedním monitorem, měřítkem 150 % a českým rozložením klávesnice.
+- Na Ubuntu je vyzkoušené jen GNOME, jeden monitor a české rozložení klávesnice. Měřítka 100, 125 a 200 % jsou vyzkoušená jen v odděleném GNOME.
 - `hands` má pevnou obrazovku 1280 × 800 a kreslí na procesoru, takže 3D aplikace jsou pomalé.
 - `hands-desktop` napíše jen znaky, které jsou na aktivním rozložení klávesnice, včetně háčků a čárek přes mrtvé klávesy. Jinak odmítne celý text, třeba kvůli emoji.
 - `hands-desktop` nebere ohled na Caps Lock a o myš a klávesnici se dělí s uživatelem.

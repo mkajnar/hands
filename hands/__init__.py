@@ -1,6 +1,6 @@
 """Shared by both commands: hands/screen.py and hands/desktop.py.
 
-Everything that talks to the operating system lives in a package of its own, for example hands/ubuntu.
+Everything that talks to the operating system lives in a package of its own, hands/ubuntu or hands/windows.
 """
 import importlib, sys
 from pathlib import Path
@@ -15,6 +15,12 @@ class Error(Exception):
 
 def this_system(module):
     """The half of a command that belongs to this operating system."""
+    if sys.platform == "win32":
+        for stream in (sys.stdout, sys.stderr):  # the system code page cannot write every window title
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        if module != "desktop":
+            sys.exit("hands: the virtual screen is not available on Windows yet, only hands-desktop is")
+        return importlib.import_module("hands.windows." + module)
     if sys.platform != "linux":
         sys.exit("hands: this operating system is not supported yet")
     return importlib.import_module("hands.ubuntu." + module)

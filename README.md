@@ -2,14 +2,14 @@
 
 **English** · [Česky](README.cs.md)
 
-Eyes, a mouse and a keyboard for AI agents on Ubuntu. Hands controls any application from the command line, with no cloud service and no extra account.
+Eyes, a mouse and a keyboard for AI agents on Ubuntu, and partly on [Windows 11](#windows-11). Hands controls any application from the command line, with no cloud service and no extra account.
 
 ![An agent uses hands on a virtual screen and hands-desktop on the real desktop after the user consents](docs/overview.svg)
 
 | Command | Where it works | What it is for |
 |---|---|---|
 | `hands` | a separate virtual screen | background work that never disturbs the user |
-| `hands-desktop` | the real GNOME desktop, with the user's consent | work in windows the user already has open |
+| `hands-desktop` | the real desktop, GNOME or [Windows 11](#windows-11), with the user's consent | work in windows the user already has open |
 
 Both commands are plain Python. Neither contains a model or makes decisions: the agent looks at a screenshot, decides, and sends the next command.
 
@@ -55,6 +55,30 @@ sudo apt install xvfb xauth libxtst6 libxdamage1 python3-gi python3-pil gir1.2-a
 ```
 
 To uninstall, delete `~/.local/bin/hands`, `~/.local/bin/hands-desktop`, `~/.local/share/hands` and `~/.local/state/hands`. To update, delete the first three and run `./install.sh` again.
+
+## Windows 11
+
+`hands-desktop` also runs on Windows 11, `hands` with its separate screen [does not yet](docs/NAVRH-WINDOWS.md) (in Czech). It needs [Python](https://www.python.org) and nothing else:
+
+```powershell
+py install.py
+hands-desktop start
+```
+
+To uninstall, delete `~/.local/share/hands` and `hands-desktop` with `hands-desktop.cmd` in `~/.local/bin`. To update, do the same and run `py install.py` again.
+
+The commands are the same as on Ubuntu. What differs:
+
+- **It asks at every start** and nothing is saved. While it is connected, there is a red dot next to the clock (Windows may hide it under the arrow); click it to end.
+- **It never runs as administrator**, even when started from an administrator's terminal. It refuses windows that do, because Windows would silently drop the input.
+- **It recognises password fields**, also on web pages, if the application marks them as such. It types no characters there. All mouse and keyboard commands stop while Windows Security, an administrator prompt or the lock screen is showing.
+- **It types any character**, including emoji, on any keyboard layout.
+- **It says which window** a click or a text went to.
+- **`type -`** reads the text from standard input. PowerShell 5.1 damages quotes in arguments, and `cmd` interprets `%` and `&`.
+
+Consent is a courtesy, not a lock: Windows lets every program of the same user see the screen and send input, with or without Hands.
+
+`py tests\check_desktop_windows.py` checks it on the real desktop. It covers the screen for about 40 seconds.
 
 ## Use the virtual screen
 
@@ -178,7 +202,8 @@ bin/hands-desktop stop
 
 ## Known limits
 
-- Only GNOME, one monitor and a Czech keyboard layout have been tried. Scales of 100, 125 and 200 % have been tried only in the separate GNOME.
+- On Windows only one computer with one monitor at 150 % and a Czech keyboard layout has been tried.
+- On Ubuntu only GNOME, one monitor and a Czech keyboard layout have been tried. Scales of 100, 125 and 200 % have been tried only in the separate GNOME.
 - `hands` has a fixed 1280 × 800 screen and renders on the CPU, so 3D applications are slow.
 - `hands-desktop` types only characters available on the active keyboard layout, including accents made with dead keys. It refuses the whole text otherwise, for example with emoji.
 - `hands-desktop` ignores Caps Lock and shares the mouse and keyboard with the user.
