@@ -246,7 +246,7 @@ def host():
     try:
         _, task = register_task()
         control = open_session(root)
-        begun, next_try, ready, last = time.monotonic(), 0, False, ""
+        begun, next_try, next_run, started, ready, last = time.monotonic(), 0, 0, 0, False, ""
         while not closed:
             for _ in range(20):
                 root.update()
@@ -264,14 +264,20 @@ def host():
                         root.iconify()  # the user can open it from the taskbar and watch
                         print("ready")
                         continue
-                    if last != "started":
+                    started = started or now
+                    if now - started > 120:
+                        closed.append(f"the program inside the session did not answer: {last}")
+                    elif now > next_run:
+                        # While the user is being signed in, the scheduler refuses, or accepts and then runs nothing.
+                        # A second copy is no problem: the scheduler ignores it while the first one runs.
+                        next_run = now + 3
                         task.do("RunEx", None, 4, session, NO_USER)  # TASK_RUN_USE_SESSION_ID
-                        last, next_try = "started", now + 0.3
-                        started = now
-                    elif now - started > 25:
-                        closed.append("the program inside the session did not answer, see " + str(DAEMON_LOG))
-                except Error as e:  # the scheduler refuses until the user is signed in
-                    last, next_try = str(e), now + 1
+                        last = f"task state {task.read('State')}, result {task.read('LastTaskResult')}"
+                        print(f"{now - begun:.1f} s: started in session {session}, {last}")
+                    next_try = now + 0.3
+                except Error as e:
+                    last, next_try = str(e), now + 0.3
+                    print(f"{now - begun:.1f} s: {e}")
         print("ERROR" if not ready else "finished:", closed[0])
     except Exception as e:
         print("ERROR", e if isinstance(e, Error) else traceback.format_exc())
