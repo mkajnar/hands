@@ -179,7 +179,9 @@ class Screen(Desktop):
 
     def settle(self, quiet=0.05, first=0.15, longest=0.6, before=None):
         """Wait until the application has drawn its answer: up to `first` seconds for the first change since `before`, then
-        until the picture has been still for `quiet` seconds. False if it was still changing after `longest`."""
+        until the picture has been still for `quiet` seconds. False if it was still changing after `longest`.
+        A long wait takes a picture that only returns to the one before, such as a blinking caret, for still."""
+        older = None
         last, now = before or self.shot(), time.monotonic()
         end, still = now + longest, now + first
         while now < still:
@@ -187,7 +189,9 @@ class Screen(Desktop):
                 return False
             time.sleep(0.005)
             if (picture := self.shot()) != last:
-                last, still = picture, time.monotonic() + quiet
+                if quiet < 0.5 or picture != older:
+                    still = time.monotonic() + quiet
+                older, last = last, picture
             now = time.monotonic()
         return True
 
@@ -246,8 +250,19 @@ class Screen(Desktop):
     # --- dialogs ---
     def dialog(self):
         """What the dialog on top asks and its buttons, as text; empty when there is none."""
-        text, self.announced = self.read_dialog()
+        text, self.announced = self.whole_dialog()
         return text
+
+    def whole_dialog(self):
+        """read_dialog() of a dialog that is complete: a new one has its text a moment before its buttons."""
+        start, last = time.monotonic(), self.read_dialog()
+        while last[1] and time.monotonic() < start + 1:
+            time.sleep(0.03)
+            now = self.read_dialog()
+            if now == last and (len(now[1]) > 2 or time.monotonic() > start + 0.4):  # some have no buttons
+                break
+            last = now
+        return last
 
     @staticmethod
     def must_respond(window):
@@ -262,6 +277,8 @@ class Screen(Desktop):
     def no_surprise(self):
         """A dialog can appear just after the previous command. Enter meant for something else must not confirm it."""
         text, which = self.read_dialog()
+        if which not in (None, self.announced):
+            text, which = self.whole_dialog()
         if which not in (None, self.announced):
             self.announced = which
             raise Error("a dialog has appeared meanwhile, nothing was typed. Repeat the command if it belongs there:\n" + text)
