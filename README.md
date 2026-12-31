@@ -2,13 +2,13 @@
 
 **English** · [Česky](README.cs.md)
 
-Eyes, a mouse and a keyboard for AI agents on Ubuntu, and partly on [Windows 11](#windows-11). Hands controls any application from the command line, with no cloud service and no extra account.
+Eyes, a mouse and a keyboard for AI agents on Ubuntu and [Windows 11](#windows-11). Hands controls any application from the command line, with no cloud service and no extra account.
 
 ![An agent uses hands on a virtual screen and hands-desktop on the real desktop after the user consents](docs/overview.svg)
 
 | Command | Where it works | What it is for |
 |---|---|---|
-| `hands` | a separate virtual screen | background work that never disturbs the user |
+| `hands` | a separate screen | background work that never disturbs the user |
 | `hands-desktop` | the real desktop, GNOME or [Windows 11](#windows-11), with the user's consent | work in windows the user already has open |
 
 Both commands are plain Python. Neither contains a model or makes decisions: the agent looks at a screenshot, decides, and sends the next command.
@@ -18,6 +18,10 @@ Both commands are plain Python. Neither contains a model or makes decisions: the
 > **Status: working prototype.** It has been tried on one computer only. There, all 22 tests of `hands` and all 18 checks of `hands-desktop` pass. Read [Security](#security) before you connect it to a real desktop.
 
 ## What is new
+
+### 31 December 2026: Windows 11
+
+Both commands also run on [Windows 11](#windows-11), with nothing but Python. There `hands` has a separate screen of 2560 × 1440, where an arrow shows you the agent's mouse.
 
 ### 30 December 2026: faster, and several steps in one call
 
@@ -58,16 +62,31 @@ To uninstall, delete `~/.local/bin/hands`, `~/.local/bin/hands-desktop`, `~/.loc
 
 ## Windows 11
 
-`hands-desktop` also runs on Windows 11, `hands` with its separate screen [does not yet](docs/NAVRH-WINDOWS.md) (in Czech). It needs [Python](https://www.python.org) and nothing else:
+It needs [Python](https://www.python.org) and nothing else. The commands are the same as on Ubuntu.
 
 ```powershell
-py install.py
-hands-desktop start
+py install.py --screen
+hands start
 ```
 
-To uninstall, delete `~/.local/share/hands` and `hands-desktop` with `hands-desktop.cmd` in `~/.local/bin`. To update, do the same and run `py install.py` again.
+`--screen` allows child sessions in Windows, once, as administrator; `hands` needs them. For `hands-desktop` alone, `py install.py` is enough. To turn them off again, run `py hands\windows\session.py disable`.
 
-The commands are the same as on Ubuntu. What differs:
+To uninstall, delete `~/.local/share/hands` and the files `hands`, `hands.cmd`, `hands-desktop` and `hands-desktop.cmd` in `~/.local/bin`. To update, do the same and run `py install.py` again.
+
+### `hands` on Windows
+
+The screen is a second sign-in of your account on the same computer, with its own mouse and keyboard. You see it in the window Hands, which goes to the taskbar after the start. The orange arrow in it shows where the agent's mouse is.
+
+- **It needs Windows 11 Pro or higher.** On Home only `hands-desktop` runs. Remote Desktop can stay off.
+- **Windows may ask for a password at the start.** Enter the password of the account, not the PIN, and only do it yourself. Hands does not see it. Later starts did not have to ask.
+- **It has 2560 × 1440 pixels** at a scale of 100 %. On a smaller monitor the window shrinks, the screen inside does not.
+- **Programs that start on sign-in do not run there a second time**, so Google Drive or Teams does not pop up. Your own sign-in is not affected.
+- **There is only one.** `HANDS_SESSION` does not work on Windows.
+- **A browser needs a profile of its own**, otherwise the page would open on your desktop: `hands run chrome --user-data-dir=C:\hands-chrome --no-first-run`.
+- **Some applications open your unfinished work.** Notepad, for example, restores your tabs, even unsaved ones.
+- **`hands stop` signs the session out** and closes everything in it, even unsaved work. So do 30 idle minutes and closing the window Hands.
+
+### `hands-desktop` on Windows
 
 - **It asks at every start** and nothing is saved. While it is connected, there is a red dot next to the clock (Windows may hide it under the arrow); click it to end.
 - **It never runs as administrator**, even when started from an administrator's terminal. It refuses windows that do, because Windows would silently drop the input. While such a window is active, for example an administrator's terminal, not even the pointer moves: click another window first.
@@ -201,6 +220,8 @@ tests/run.py            # 16 tests in Chrome, 5 in Blender, 1 of launching, all 
 tests/run.py Chrome     # only some of them
 ```
 
+On Windows start the screen first with `py bin\hands start`, then run `py tests\run.py`. The tests run one by one there, in about 4 minutes, and one is skipped. All 16 in Chrome and of launching have passed; Blender has not been tried there.
+
 The Chrome tests need `google-chrome`. The Blender tests are skipped if Blender is not installed.
 
 `tests/isolated_gnome.py [SCALE]` checks `hands-desktop` in a separate GNOME without a window: about 25 seconds, no consent, nothing on your desktop. It also needs `gir1.2-gcr-4`.
@@ -217,7 +238,7 @@ bin/hands-desktop stop
 
 - On Windows only one computer with one monitor at 150 % and a Czech keyboard layout has been tried.
 - On Ubuntu only GNOME, one monitor and a Czech keyboard layout have been tried. Scales of 100, 125 and 200 % have been tried only in the separate GNOME.
-- `hands` has a fixed 1280 × 800 screen and renders on the CPU, so 3D applications are slow.
+- `hands` has a fixed screen, 1280 × 800 on Ubuntu and 2560 × 1440 on Windows. On Ubuntu it renders on the CPU, so 3D applications are slow.
 - `hands-desktop` types only characters available on the active keyboard layout, including accents made with dead keys. It refuses the whole text otherwise, for example with emoji.
 - `hands-desktop` ignores Caps Lock and shares the mouse and keyboard with the user.
 - Behaviour on a locked screen is unknown.

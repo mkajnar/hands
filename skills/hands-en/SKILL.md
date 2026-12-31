@@ -1,6 +1,6 @@
 ---
 name: hands
-description: Controls applications on the user's computer (Ubuntu with GNOME; on Windows 11 only hands-desktop) with the local tool Hands – screenshots, mouse and keyboard. The hands command works on a separate virtual screen, hands-desktop on the real desktop. Use it for /hands and whenever the user says "use Hands", "with Hands", "Hands Desktop" or "hands-desktop", or wants to click through or control a window or an application on their computer. Hands is a shell command, not an MCP connector.
+description: Controls applications on the user's computer (Ubuntu with GNOME, Windows 11) with the local tool Hands – screenshots, mouse and keyboard. The hands command works on a separate virtual screen, hands-desktop on the real desktop. Use it for /hands and whenever the user says "use Hands", "with Hands", "Hands Desktop" or "hands-desktop", or wants to click through or control a window or an application on their computer. Hands is a shell command, not an MCP connector.
 argument-hint: "[desktop] <task>"
 ---
 
@@ -21,7 +21,17 @@ Without a task, only run `status` of both variants, report the result briefly an
 
 It may not be in `PATH`, so call it by its full path. Below it is shortened to `hands` and `hands-desktop`. If this text and `--help` disagree, `--help` is right. Details: `~/src/hands/README.md` and `~/src/hands/docs/DESIGN.md`.
 
-**On Windows 11** there is only `hands-desktop` and it is in `PATH`, so call it by name. Nothing about `hands`, the virtual screen or the path `~/src/hands` applies there. Other differences:
+**On Windows 11** both commands are in `PATH`, so call them by name. The path `~/src/hands` does not apply there.
+
+`hands` on Windows:
+
+- `start` may open a window where Windows asks for the password. Tell the user in advance; only they enter it. If `start` ends saying that it is still waiting, run it again once they have.
+- There is only one screen, 2560 × 1440. `HANDS_SESSION` does not work. The user sees it in the window Hands, where an arrow shows your mouse.
+- Launch a browser with a profile of its own: `hands run chrome --user-data-dir=FOLDER --no-first-run ADDRESS`. Without it `run` refuses.
+- Applications may open the user's unfinished work, Notepad for example their tabs. Before you type, check with `status` and a screenshot that your own file is active.
+- `stop` closes everything on the screen, even unsaved work.
+
+`hands-desktop` on Windows:
 
 - `start` shows a dialog every time and waits up to 100 seconds for the user. Never click it for them.
 - `click`, `type` and `key` print the window that got the input. If it is not the one you expected, stop at once and tell the user. A chain that ends with `look -` does not print it.
@@ -36,7 +46,7 @@ It may not be in `PATH`, so call it by its full path. Below it is shortened to `
 
 | Variant | When |
 |---|---|
-| `hands` | The default. A virtual screen of 1280 × 800. It does not disturb the user, but they cannot see it either. |
+| `hands` | The default. A separate screen, 1280 × 800 on Ubuntu and 2560 × 1440 on Windows. It does not disturb the user, but they cannot see it either. |
 | `hands-desktop` | When the user asks for it (also `/hands desktop …`), or when you need a window they already have open. It shares their mouse and keyboard. |
 
 If the user will have to enter something themselves (a password, a code, a payment), they cannot do it on the virtual screen. Tell them in advance and offer `hands-desktop`.

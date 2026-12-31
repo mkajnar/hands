@@ -22,7 +22,7 @@ hands/ubuntu/                   stejné dva soubory ještě jednou, se vším, c
 
 To, co vidí agent, je ve společných souborech, takže to zůstává stejné na každém systému. Nový systém přidáš tak, že pro něj napíšeš `screen.py` a `desktop.py` a vybereš je v `hands/__init__.py`. Co společný kód volá, je vypsané na prvních řádcích souborů pro Ubuntu.
 
-`hands/windows/` má zatím jen `desktop.py` a v `api.py` volání Windows. Proč je co jak, popisuje [návrh pro Windows](NAVRH-WINDOWS.md).
+`hands/windows/` má stejné dva soubory, k tomu `session.py` s oddělenou obrazovkou a `api.py` s voláním Windows. Proč je co jak, popisuje [návrh pro Windows](NAVRH-WINDOWS.md).
 
 ## hands: virtuální obrazovka
 

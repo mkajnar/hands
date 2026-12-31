@@ -1,6 +1,6 @@
 # Návrh: Hands pro Ubuntu a Windows 11
 
-> **Stav: návrh z 29. 12. 2026. Od 31. 12. 2026 je hotový krok 2, `hands-desktop`; `hands` s podřízenou relací na Windows zatím neběžel.** Vychází z dokumentace Microsoftu, Googlu a UiPath a ze zkušeností projektu dsh-desktop-clone (odkazy na konci). Co z nich neplyne, je označeno jako *předpoklad* a ověří se v kroku 0 nebo v testech.
+> **Stav: návrh z 29. 12. 2026. Od 31. 12. 2026 běží na Windows oba příkazy (kroky 0 až 3).** Čím se liší od návrhu, je v části [Postup](#postup). Vychází z dokumentace Microsoftu, Googlu a UiPath a ze zkušeností projektu dsh-desktop-clone (odkazy na konci). Co z nich neplyne, je označeno jako *předpoklad* a ověří se v kroku 0 nebo v testech.
 
 ## Shrnutí
 
@@ -17,10 +17,10 @@
 
 | Úloha | Ubuntu | Windows 11 |
 |---|---|---|
-| oddělená obrazovka | Xvfb | podřízená relace, 1280 × 800, měřítko 100 % |
+| oddělená obrazovka | Xvfb | podřízená relace, 2560 × 1440, měřítko 100 % |
 | snímek | PIL, PipeWire | GDI, kopie plochy dané relace |
 | myš | XTest, portál | `SendInput` s absolutními souřadnicemi |
-| psaní textu | přemapování kláves, mrtvé klávesy | `SendInput` s `KEYEVENTF_UNICODE` |
+| psaní textu | přemapování kláves, mrtvé klávesy | `SendInput`: klávesy a pro ostatní znaky `KEYEVENTF_UNICODE` |
 | prvky podle názvu | AT-SPI | UI Automation |
 | souhlas uživatele | dialog portálu | vlastní dialog a ikona v oznamovací oblasti |
 | ochrana hesel | strom GNOME Shellu | kontrola zabezpečené plochy a vlastnosti `IsPassword` |
@@ -43,7 +43,7 @@ Agent workspace stojí za sledování. Je to také oddělená relace, ale s vlas
 
 `hands start` udělá toto:
 
-1. Ověří, že jsou podřízené relace povolené. Povolují se jednou, při instalaci, s právy správce. Podle dsh-desktop-clone musí být zapnutá i Vzdálená plocha (`fDenyTSConnections` = 0).
+1. Ověří, že jsou podřízené relace povolené. Povolují se jednou, při instalaci, s právy správce. Vzdálená plocha zapnutá být nemusí.
 2. Otevře okno (`tkinter`) s ovládacím prvkem Vzdálené plochy, který je součástí Windows, a nastaví `ConnectToChildSession`. Schránku, zvuk ani disky nepřesměruje.
 3. Počká na přihlášení. Když Windows chtějí heslo, zadá ho uživatel přímo do jejich okna. Hands ho nevidí ani neukládá.
 4. Spustí v nové relaci démona přes Plánovač úloh, metodou `RunEx` s číslem relace. Systémová služba tak není potřeba a podle dsh-desktop-clone stačí práva běžného uživatele. Dokud přihlášení neskončí, volání selže, takže se opakuje.
@@ -72,7 +72,7 @@ Protože démon je pro oba příkazy stejný, může `find` a `click NÁZEV` um�
 
 - **Jen jedna oddělená obrazovka.** Systém dovolí jedinou aktivní podřízenou relaci. `HANDS_SESSION` proto skončí srozumitelnou chybou.
 - **Některé aplikace nejdou otevřít dvakrát.** Office ani prohlížeč se stejným profilem nemohou běžet zároveň v hlavní i podřízené relaci. Prohlížeč pro agenta potřebuje vlastní `--user-data-dir`.
-- **Na obrazovce agenta se otevřou i programy po spuštění** a je tam hlavní panel, který ubere místo dole.
+- **Na obrazovce agenta je hlavní panel**, který ubere místo dole. Programy po spuštění se tam podruhé nespustí.
 - **Počítač nejde vypnout ani restartovat, dokud relace běží.** I `hands` proto skončí po 30 minutách nečinnosti.
 - **Text není omezen rozložením klávesnice.** Půjde i to, co na klávesnici chybí. *(Předpoklad: emoji jako dvojice kódů a aplikace, které čtou přímo klávesy, například Blender.)*
 
@@ -92,7 +92,7 @@ Protože démon je pro oba příkazy stejný, může `find` a `click NÁZEV` um�
 - **Bez balíčků.** Pillow a pywin32 obsahují přeložené knihovny. `comtypes` je čistý Python, ale jeho instalace přes `pip` také vytvoří spouštěcí program.
 - **Volání Windows přes `ctypes`.** Stejně to dnes `hands` dělá s X11. Navíc přibude malá obsluha rozhraní COM pro UI Automation, Plánovač úloh a Vzdálenou plochu. Snímek uloží do PNG `zlib`, okna a dialogy obstará `tkinter`.
 
-Instalace na Windows vyžádá práva správce jen pro povolení podřízených relací. Kdo chce pouze `hands-desktop`, krok přeskočí. Vzdálenou plochu sama nezapne, jen řekne, že je potřeba. Je to zásah do zabezpečení počítače a rozhoduje o něm uživatel.
+Instalace na Windows vyžádá práva správce jen pro povolení podřízených relací. Kdo chce pouze `hands-desktop`, krok přeskočí.
 
 **Spouštění na Windows.** Agent má volat `py` se souborem `bin/hands`. Pro lidi instalace přidá krátké `hands.cmd` a `hands-desktop.cmd`, ale příkazový řádek v nich znovu vykládá znaky jako `%`, `&` a `"`. Text pro `type` by se tak mohl poškodit, nebo dokonce spustit jako příkaz. `type -` proto přečte text ze standardního vstupu.
 
@@ -104,11 +104,11 @@ Instalace na Windows vyžádá práva správce jen pro povolení podřízených 
 hands/screen.py      společné pro hands: příkazy, výběr prvku podle názvu, hlášky
 hands/desktop.py     společné pro hands-desktop: příkazy, pravidla démona
 hands/ubuntu/        Xvfb, XTest, AT-SPI, portál GNOME
-hands/windows/       SendInput, UI Automation, roura (podřízená relace zatím chybí)
+hands/windows/       SendInput, UI Automation, roura, podřízená relace
 bin/                 krátké spouštěče hands a hands-desktop
 tests/               společné testy
 install.sh           instalace na Ubuntu
-install.py           instalace na Windows, zatím jen hands-desktop
+install.py           instalace na Windows
 ```
 
 Společná je dnes asi čtvrtina kódu obou nástrojů. Je to ale ta část, kterou vidí agent: názvy příkazů, pravidlo „při více shodách nehádej“ a texty chyb. Kdyby existovala dvakrát, časem by se rozešla. Zbylé tři čtvrtiny volají systém a společné být nemohou.
@@ -121,7 +121,7 @@ Společná je dnes asi čtvrtina kódu obou nástrojů. Je to ale ta část, kte
 | Systém | `hands` | `hands-desktop` |
 |---|---|---|
 | Ubuntu s GNOME na Waylandu | ano, jako dnes | ano, jako dnes |
-| Windows 11 Pro, Enterprise | ano, když vyjde krok 0 | ano |
+| Windows 11 Pro, Enterprise | ano, vyzkoušené jen na Pro | ano |
 | Windows 11 Home | ne | ano |
 
 ## Testy
@@ -159,7 +159,19 @@ Společná je dnes asi čtvrtina kódu obou nástrojů. Je to ale ta část, kte
 
 Emoji jako dvojice kódů fungují. Že zabezpečenou plochu nejde otevřít, na skutečném zámku ani dotazu UAC ověřené není.
 
-**Krok 3: `hands` na Windows.** Okno s relací, start, stop a testy s Chromem.
+**Krok 0 (hotovo 31. 12. 2026).** Vyšel na jednom počítači s Windows 11 Pro a účtem Microsoft. Ovládací prvek jde hostovat z Pythonu, Plánovač úloh spustí démona bez práv správce a vstup i snímek fungují, i když je okno mimo obrazovku nebo minimalizované. Zamčený počítač a účet bez hesla vyzkoušené nejsou.
+
+**Krok 3: `hands` na Windows (hotovo 31. 12. 2026).** Prošlo všech 16 testů, které tam jdou spustit (15 v prohlížeči nad Chromiem, 1 na spuštění). Co ukázala praxe:
+
+- **Vzdálená plocha může zůstat vypnutá.** Stačí povolené podřízené relace.
+- **Heslo musí znát i samotný počítač.** Po změně hesla k účtu Microsoft si Windows pamatovaly to staré a správné heslo odmítaly pořád dokola. Pomohlo jednou se s novým heslem přihlásit, třeba přes `runas`.
+- **První spuštění démona se ztratí.** Plánovač ho během přihlašování přijme, ale nic nespustí. Hostitel to proto po 3 sekundách opakuje, dokud démon neodpoví.
+- **Programy po spuštění.** Druhé přihlášení je otevře znovu. Průzkumník si pro každou relaci pamatuje, že už je spustil (`SessionInfo\ČÍSLO\StartupHasBeenRun` a `RunStuffHasBeenRun`). Hostitel mu to zapíše dřív, než začne. Klíče po restartu zmizí.
+- **Chybová hláška `CrossDeviceResume.exe`** je chyba Windows: funkce Pokračovat se spouští v každé relaci, ale podruhé běžet neumí. Démon hlášku zavře.
+- **Znaky poslané jako Unicode se můžou zkomolit.** Aplikace se jen dozví, že nějaký přišel, a vyzvedne si ho později. Když mezitím přijde další, dostane dvakrát ten. Poznámkový blok to dělal pokaždé. Znaky, které mají klávesu, se proto píšou klávesou, a mezi ostatními je pauza 30 ms. Týká se to i `hands-desktop`.
+- **Jeden prvek, který neodpovídá, znehodnotí celé okno.** V Poznámkovém bloku je to seznam karet. Takové okno se čte po úrovních a vadný prvek se přeskočí.
+- **Kurzor agenta není v okně vidět**, Vzdálená plocha kreslí jen ten uživatelův. Hostitel proto nad obraz kreslí vlastní šipku. Polohu mu démon předává přes malý soubor v paměti. Šipka uvnitř relace možná není: buď ji vidí i agent, nebo ji po vyloučení ze snímků nevidí ani uživatel.
+- **Snímek trvá asi 30 ms bez ohledu na velikost**, protože relace kreslí zhruba třicetkrát za sekundu.
 
 **Krok 4: rozšíření.** Hledání podle názvu na skutečné ploše, více monitorů.
 

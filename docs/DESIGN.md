@@ -22,7 +22,7 @@ hands/ubuntu/                   the same two files again, with everything that t
 
 What an agent sees is in the shared files, so it stays the same on every operating system. To add a system, write its `screen.py` and `desktop.py` and choose them in `hands/__init__.py`. The first lines of the Ubuntu files list what the shared code calls.
 
-`hands/windows/` so far has only `desktop.py`, with the calls to Windows in `api.py`. The reasons are in the [design for Windows](NAVRH-WINDOWS.md), in Czech.
+`hands/windows/` has the same two files, plus `session.py` with the separate screen and `api.py` with the calls to Windows. The reasons are in the [design for Windows](NAVRH-WINDOWS.md), in Czech.
 
 ## hands: the virtual screen
 

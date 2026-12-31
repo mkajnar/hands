@@ -1,6 +1,6 @@
 ---
 name: hands
-description: Ovládá aplikace na počítači uživatele (Ubuntu s GNOME, na Windows 11 jen hands-desktop) přes místní nástroj Hands – snímek obrazovky, myš a klávesnice. Varianta hands pracuje na oddělené virtuální obrazovce, hands-desktop na skutečné ploše. Použij při /hands a vždy, když uživatel řekne „pomocí Hands“, „přes Hands“, „Hands Desktop“, „hands-desktop“, nebo chce proklikat či ovládat okno nebo aplikaci na svém počítači. Hands je příkaz v shellu, ne MCP konektor.
+description: Ovládá aplikace na počítači uživatele (Ubuntu s GNOME, Windows 11) přes místní nástroj Hands – snímek obrazovky, myš a klávesnice. Varianta hands pracuje na oddělené virtuální obrazovce, hands-desktop na skutečné ploše. Použij při /hands a vždy, když uživatel řekne „pomocí Hands“, „přes Hands“, „Hands Desktop“, „hands-desktop“, nebo chce proklikat či ovládat okno nebo aplikaci na svém počítači. Hands je příkaz v shellu, ne MCP konektor.
 argument-hint: "[desktop] <úkol>"
 ---
 
@@ -21,7 +21,17 @@ Bez zadání spusť jen `status` obou variant, stručně napiš výsledek a zept
 
 V `PATH` být nemusí, volej ho celou cestou. Níže je zkráceno na `hands` a `hands-desktop`. Při rozporu s tímto textem platí `--help`. Podrobnosti: `~/src/hands/README.cs.md` a `~/src/hands/docs/DESIGN.cs.md`.
 
-**Na Windows 11** je jen `hands-desktop` a je v `PATH`, volej ho rovnou jménem. Neplatí tam nic o `hands`, virtuální obrazovce a cestě `~/src/hands`. Dál se liší v tomhle:
+**Na Windows 11** jsou oba příkazy v `PATH`, volej je rovnou jménem. Cesta `~/src/hands` tam neplatí.
+
+`hands` na Windows:
+
+- `start` může otevřít okno, kde Windows chtějí heslo. Řekni to uživateli předem, heslo zadává jen on. Když `start` skončí tím, že na něj ještě čeká, spusť ho po zadání znovu.
+- Obrazovka je jen jedna, 2560 × 1440. `HANDS_SESSION` nefunguje. Uživatel ji vidí v okně Hands a tvoji myš na ní ukazuje šipka.
+- Prohlížeč spouštěj s vlastním profilem: `hands run chrome --user-data-dir=SLOŽKA --no-first-run ADRESA`. Bez něj ho `run` odmítne.
+- Aplikace můžou otevřít uživatelovy rozdělané věci, Poznámkový blok třeba jeho karty. Než začneš psát, ověř podle `status` a snímku, že je aktivní tvůj soubor.
+- `stop` zavře všechno, co na obrazovce běží, i neuložené.
+
+`hands-desktop` na Windows:
 
 - `start` ukáže dialog pokaždé a čeká na uživatele až 100 sekund. Nikdy ho neodklikávej za něj.
 - `click`, `type` a `key` vypíšou okno, do kterého vstup šel. Když je to jiné, než jsi čekal, hned přestaň a řekni to uživateli. V řetězu zakončeném `look -` se to nevypíše.
@@ -36,7 +46,7 @@ V `PATH` být nemusí, volej ho celou cestou. Níže je zkráceno na `hands` a `
 
 | Varianta | Kdy |
 |---|---|
-| `hands` | Výchozí. Virtuální obrazovka 1280 × 800, uživateli nepřekáží, ale také ji nevidí. |
+| `hands` | Výchozí. Oddělená obrazovka, na Ubuntu 1280 × 800, na Windows 2560 × 1440. Uživateli nepřekáží, ale také ji nevidí. |
 | `hands-desktop` | Když o ni uživatel požádá (i `/hands desktop …`) nebo je potřeba okno, které už má otevřené. Sdílí s ním myš i klávesnici. |
 
 Když má uživatel v průběhu něco zadat sám (heslo, kód, platbu), na virtuální obrazovce to neudělá. Řekni mu to předem a nabídni `hands-desktop`.

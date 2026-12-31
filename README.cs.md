@@ -2,13 +2,13 @@
 
 [English](README.md) · **Česky**
 
-Oči, myš a klávesnice pro AI agenty na Ubuntu a zčásti i na [Windows 11](#windows-11). Hands ovládá jakoukoli aplikaci z příkazové řádky, bez cloudové služby a bez dalšího účtu.
+Oči, myš a klávesnice pro AI agenty na Ubuntu a [Windows 11](#windows-11). Hands ovládá jakoukoli aplikaci z příkazové řádky, bez cloudové služby a bez dalšího účtu.
 
 ![Agent používá hands na virtuální obrazovce a hands-desktop na skutečné ploše, když uživatel souhlasí](docs/overview.svg)
 
 | Příkaz | Kde pracuje | K čemu je |
 |---|---|---|
-| `hands` | na oddělené virtuální obrazovce | práce na pozadí, která uživatele nikdy neruší |
+| `hands` | na oddělené obrazovce | práce na pozadí, která uživatele nikdy neruší |
 | `hands-desktop` | na skutečné ploše, v GNOME nebo ve [Windows 11](#windows-11), se souhlasem uživatele | práce v oknech, která už má uživatel otevřená |
 
 Oba příkazy jsou čistý Python. Neobsahují žádný model a nic nerozhodují: agent se podívá na snímek, rozhodne se a pošle další příkaz.
@@ -18,6 +18,10 @@ Oba příkazy jsou čistý Python. Neobsahují žádný model a nic nerozhodují
 > **Stav: funkční prototyp.** Vyzkoušený je jen na jednom počítači. Tam prochází všech 22 testů `hands` a všech 18 kontrol `hands-desktop`. Než Hands připojíš ke skutečné ploše, přečti si [Bezpečnost](#bezpečnost).
 
 ## Co je nového
+
+### 31. prosince 2026: Windows 11
+
+Oba příkazy běží i na [Windows 11](#windows-11), jen s Pythonem. `hands` tam má oddělenou obrazovku 2560 × 1440 a ukazuje na ní šipkou, kde je myš agenta.
 
 ### 30. prosince 2026: rychlejší a víc kroků v jednom volání
 
@@ -58,16 +62,31 @@ Pro odinstalaci smaž `~/.local/bin/hands`, `~/.local/bin/hands-desktop`, `~/.lo
 
 ## Windows 11
 
-`hands-desktop` běží i na Windows 11, `hands` s oddělenou obrazovkou [zatím ne](docs/NAVRH-WINDOWS.md). Stačí mu [Python](https://www.python.org), nic dalšího:
+Stačí [Python](https://www.python.org), nic dalšího. Příkazy jsou stejné jako na Ubuntu.
 
 ```powershell
-py install.py
-hands-desktop start
+py install.py --screen
+hands start
 ```
 
-Pro odinstalaci smaž `~/.local/share/hands` a v `~/.local/bin` soubory `hands-desktop` a `hands-desktop.cmd`. Pro aktualizaci udělej totéž a znovu spusť `py install.py`.
+`--screen` jednou s právy správce povolí ve Windows podřízené relace, které potřebuje `hands`. Pro samotné `hands-desktop` stačí `py install.py`. Zpátky je zakážeš přes `py hands\windows\session.py disable`.
 
-Příkazy jsou stejné jako na Ubuntu. Liší se tohle:
+Pro odinstalaci smaž `~/.local/share/hands` a v `~/.local/bin` soubory `hands`, `hands.cmd`, `hands-desktop` a `hands-desktop.cmd`. Pro aktualizaci udělej totéž a znovu spusť `py install.py`.
+
+### `hands` na Windows
+
+Obrazovka je druhé přihlášení tvého účtu na tomtéž počítači, s vlastní myší a klávesnicí. Vidíš ji v okně Hands, které se po startu schová na hlavní panel. Oranžová šipka v něm ukazuje, kde je myš agenta.
+
+- **Potřebuje Windows 11 Pro nebo vyšší.** Na edici Home běží jen `hands-desktop`. Vzdálená plocha může zůstat vypnutá.
+- **Při startu se Windows můžou zeptat na heslo.** Zadej heslo účtu, ne PIN, a zadávej ho jen ty. Hands ho nevidí. Při dalších startech se už ptát nemusely.
+- **Má 2560 × 1440 bodů** při měřítku 100 %. Na menším monitoru se okno zmenší, obrazovka uvnitř ne.
+- **Programy po spuštění se v ní podruhé nespustí**, takže tam nevyskakuje Disk Google ani Teams. Tvého vlastního přihlášení se to netýká.
+- **Je jen jedna.** `HANDS_SESSION` na Windows nefunguje.
+- **Prohlížeč potřebuje vlastní profil**, jinak by se stránka otevřela na tvé ploše: `hands run chrome --user-data-dir=C:\hands-chrome --no-first-run`.
+- **Některé aplikace otevřou tvoje rozdělané věci.** Třeba Poznámkový blok obnoví tvoje karty, i neuložené.
+- **`hands stop` relaci odhlásí** a zavře v ní všechno, i neuložené. Totéž se stane po 30 minutách nečinnosti a když okno Hands zavřeš.
+
+### `hands-desktop` na Windows
 
 - **Ptá se při každém startu** a nic neukládá. Dokud je připojený, svítí u hodin červená tečka (Windows ji můžou schovat pod šipku). Kliknutím na ni spojení ukončíš.
 - **Nikdy neběží jako správce**, ani když ho spustíš ze správcovského terminálu. Okna, která jako správce běží, odmítne, protože Windows by vstup potichu zahodily. Dokud je takové okno aktivní, třeba správcovský terminál, nepohne se ani kurzor: klikni nejdřív do jiného okna.
@@ -201,6 +220,8 @@ tests/run.py            # 16 testů v Chromu, 5 v Blenderu, 1 na spuštění, v�
 tests/run.py Chrome     # jen některé z nich
 ```
 
+Na Windows napřed zapni obrazovku přes `py bin\hands start` a pak spusť `py tests\run.py`. Testy tam běží jeden po druhém, asi 4 minuty, a jeden se přeskočí. V Chromu a na spuštění jich prošlo všech 16, Blender tam vyzkoušený není.
+
 Testy v Chromu potřebují `google-chrome`. Testy v Blenderu se přeskočí, když Blender není nainstalovaný.
 
 `tests/isolated_gnome.py [MĚŘÍTKO]` zkontroluje `hands-desktop` v odděleném GNOME bez okna: asi 25 sekund, bez souhlasu a bez zásahu do tvé plochy. Potřebuje navíc `gir1.2-gcr-4`.
@@ -217,7 +238,7 @@ bin/hands-desktop stop
 
 - Na Windows je vyzkoušený jen jeden počítač s jedním monitorem, měřítkem 150 % a českým rozložením klávesnice.
 - Na Ubuntu je vyzkoušené jen GNOME, jeden monitor a české rozložení klávesnice. Měřítka 100, 125 a 200 % jsou vyzkoušená jen v odděleném GNOME.
-- `hands` má pevnou obrazovku 1280 × 800 a kreslí na procesoru, takže 3D aplikace jsou pomalé.
+- `hands` má pevnou obrazovku, na Ubuntu 1280 × 800 a na Windows 2560 × 1440. Na Ubuntu kreslí na procesoru, takže 3D aplikace jsou pomalé.
 - `hands-desktop` napíše jen znaky, které jsou na aktivním rozložení klávesnice, včetně háčků a čárek přes mrtvé klávesy. Jinak odmítne celý text, třeba kvůli emoji.
 - `hands-desktop` nebere ohled na Caps Lock a o myš a klávesnici se dělí s uživatelem.
 - Chování na zamčené obrazovce není známé.
