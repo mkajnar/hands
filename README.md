@@ -82,6 +82,7 @@ The screen is a second sign-in of your account on the same computer, with its ow
 - **It has 2560 × 1440 pixels** at a scale of 100 %. On a smaller monitor the window shrinks, the screen inside does not.
 - **Programs that start on sign-in do not run there a second time**, so Google Drive or Teams does not pop up. Your own sign-in is not affected.
 - **It reports dialogs by itself.** When one waits for an answer, every command prints its text and buttons. `type` and `key` send nothing into a dialog that appeared without the agent knowing. Passwords and administrator prompts stay with you, and inside a remote desktop Hands sees only the picture.
+- **It recognises a frozen application.** It sends nothing to it and says how to end it.
 - **There is only one.** `HANDS_SESSION` does not work on Windows.
 - **A browser needs a profile of its own**, otherwise the page would open on your desktop: `hands run chrome --user-data-dir=C:\hands-chrome --no-first-run`.
 - **Some applications open your unfinished work.** Notepad, for example, restores your tabs, even unsaved ones.
@@ -221,7 +222,7 @@ tests/run.py            # 16 tests in Chrome, 5 in Blender, 1 of launching, all 
 tests/run.py Chrome     # only some of them
 ```
 
-On Windows start the screen first with `py bin\hands start`, then run `py tests\run.py`. The tests run one by one there, in about 4 minutes, and one is skipped. All 16 in Chrome and of launching have passed; Blender has not been tried there.
+On Windows start the screen first with `py bin\hands start`, then run `py tests\run.py`. The tests run one by one there, in about 5 minutes, and one is skipped. All 25 that can run there have passed; Blender has not been tried there. `test_dialogs.py` is only for Windows.
 
 The Chrome tests need `google-chrome`. The Blender tests are skipped if Blender is not installed.
 

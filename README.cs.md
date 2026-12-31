@@ -82,6 +82,7 @@ Obrazovka je druhé přihlášení tvého účtu na tomtéž počítači, s vlas
 - **Má 2560 × 1440 bodů** při měřítku 100 %. Na menším monitoru se okno zmenší, obrazovka uvnitř ne.
 - **Programy po spuštění se v ní podruhé nespustí**, takže tam nevyskakuje Disk Google ani Teams. Tvého vlastního přihlášení se to netýká.
 - **Dialogy hlásí samo.** Když nějaký čeká na odpověď, každý příkaz vypíše jeho text a tlačítka. Do dialogu, který vyskočil bez agentova vědomí, `type` ani `key` nic nepošlou. Hesla a dotazy na práva správce zůstávají na tobě a uvnitř vzdálené plochy Hands vidí jen obraz.
+- **Pozná zamrzlou aplikaci.** Nic do ní nepošle a řekne, jak ji ukončit.
 - **Je jen jedna.** `HANDS_SESSION` na Windows nefunguje.
 - **Prohlížeč potřebuje vlastní profil**, jinak by se stránka otevřela na tvé ploše: `hands run chrome --user-data-dir=C:\hands-chrome --no-first-run`.
 - **Některé aplikace otevřou tvoje rozdělané věci.** Třeba Poznámkový blok obnoví tvoje karty, i neuložené.
@@ -221,7 +222,7 @@ tests/run.py            # 16 testů v Chromu, 5 v Blenderu, 1 na spuštění, v�
 tests/run.py Chrome     # jen některé z nich
 ```
 
-Na Windows napřed zapni obrazovku přes `py bin\hands start` a pak spusť `py tests\run.py`. Testy tam běží jeden po druhém, asi 4 minuty, a jeden se přeskočí. V Chromu a na spuštění jich prošlo všech 16, Blender tam vyzkoušený není.
+Na Windows napřed zapni obrazovku přes `py bin\hands start` a pak spusť `py tests\run.py`. Testy tam běží jeden po druhém, asi 5 minut, a jeden se přeskočí. Prošlo všech 25, které tam jdou spustit, Blender tam vyzkoušený není. `test_dialogs.py` je jen pro Windows.
 
 Testy v Chromu potřebují `google-chrome`. Testy v Blenderu se přeskočí, když Blender není nainstalovaný.
 

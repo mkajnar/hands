@@ -309,13 +309,17 @@ def keyboard_layout():
     thread = win("user32", "GetWindowThreadProcessId", U32, P, P)(win("user32", "GetForegroundWindow", P)(), None)
     layout = win("user32", "GetKeyboardLayout", P, U32)(thread)
     caps_lock = win("user32", "GetKeyState", C.c_int16, I32)(0x14) & 1
-    return None if caps_lock or win("imm32", "ImmIsIME", I32, P)(layout) else layout
+    # With Chinese, Japanese and Korean the keys compose. ImmIsIME says yes for every layout on Windows 11.
+    return None if caps_lock or (layout or 0) & 0x3FF in (0x04, 0x11, 0x12) else layout
 
 
 def key_for(ch, layout):
     """(virtual key, state of Shift, Ctrl and Alt as bits 1, 2 and 4), or None when the layout has no single key for it."""
     code = win("user32", "VkKeyScanExW", C.c_int16, U16, P)(ord(ch), layout) if ord(ch) < 0x10000 else -1
     return None if code == -1 else (code & 0xFF, code >> 8)
+
+
+MODIFIERS = {0: [], 1: [0x10], 6: [0xA2, 0xA5]}  # nothing, Shift, or AltGr, which is the left Ctrl with the right Alt
 
 
 def characters(text, layout=None):
@@ -328,8 +332,8 @@ def characters(text, layout=None):
             out.append([key(vk), key(vk, True)])
         elif ord(ch) < 32 or ord(ch) == 127:
             raise Error(f"cannot type control character {ord(ch)}")
-        elif layout and (k := key_for(ch, layout)) and k[1] in (0, 1):
-            shift = [0x10] * k[1]
+        elif layout and (k := key_for(ch, layout)) and k[1] in MODIFIERS:
+            shift = MODIFIERS[k[1]]
             out.append([*map(key, shift), key(k[0]), key(k[0], True), *(key(vk, True) for vk in shift)])
         else:
             units = memoryview(ch.encode("utf-16-le", "surrogatepass")).cast("H")

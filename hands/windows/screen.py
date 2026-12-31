@@ -295,7 +295,8 @@ class Screen(Desktop):
         buttons = [e[0] for e in out if e[2] == "button" and e[0] and e[5] and out[e[9]][2] != "title bar" and (e[9] == 0 or not files)]
         fields = [] if files else [e[0] for e in out if e[2] == "entry" and e[0] and e[0] not in text]
         title = title or window_title(window)
-        if not buttons and any(role == "menu item" for _, _, role, *_ in out):
+        roles = {e[2] for e in out}
+        if not buttons and "menu item" in roles and "title bar" not in roles:  # a title bar has a menu of its own
             return "", None  # an open menu
         return (f"dialog {title!r}" + (": " + " ".join(dict.fromkeys(text))[:400] if text else "")
                 + (f"\n  fields: {', '.join(dict.fromkeys(fields))}" if fields else "")

@@ -32,6 +32,8 @@ V `PATH` být nemusí, volej ho celou cestou. Níže je zkráceno na `hands` a `
 - Každý příkaz vypíše dialog, který čeká na odpověď: `dialog 'název': text`, pole a tlačítka. Odpověz podle jména (`click Ne`) nebo klávesou. Co jen zavírá okno, vyřeš sám. Na co se vztahují Pravidla (mazání, odeslání, instalace), na to se zeptej. Hesla, Zabezpečení Windows a dotaz na práva správce patří uživateli.
 - Chyba „a dialog has appeared meanwhile, nothing was typed“: vyskočil dialog, o kterém jsi nevěděl. Přečti si ho. Příkaz zopakuj, jen když do něj text nebo klávesa opravdu patří.
 - Dialog se může ukázat až chvíli po kliknutí. V řetězu na něj počkej přes `wait TEXT`.
+- Chyba „is not responding“: aplikace zamrzla a nic se do ní neposlalo. Chvíli počkej a zkus to znovu. Ukončit ji smíš, jen když jsi ji sám spustil a není v ní nic neuloženého, jinak se zeptej.
+- Po načtení jiné stránky ověř, že čteš novou: údaje předchozí v ní můžou chvíli zůstat.
 - Uvnitř vzdálené plochy (RDP) `find` ani hlášení dialogů nefungují, řiď se snímkem.
 - `stop` zavře všechno, co na obrazovce běží, i neuložené.
 

@@ -32,6 +32,8 @@ It may not be in `PATH`, so call it by its full path. Below it is shortened to `
 - Every command prints a dialog that waits for an answer: `dialog 'title': text`, fields and buttons. Answer by name (`click No`) or with a key. Deal with a dialog that only needs closing yourself. Ask about anything the Rules cover (deleting, sending, installing). Passwords, Windows Security and administrator prompts belong to the user.
 - The error "a dialog has appeared meanwhile, nothing was typed": a dialog came up that you did not know about. Read it. Repeat the command only if the text or key really belongs there.
 - A dialog can appear a moment after the click. In a chain, wait for it with `wait TEXT`.
+- The error "is not responding": the application is frozen and nothing was sent to it. Wait a moment and try again. End it only if you launched it yourself and nothing in it is unsaved, otherwise ask.
+- After another page loads, check that you are reading the new one: data of the previous one can stay for a moment.
 - Inside a remote desktop (RDP) neither `find` nor the reports of dialogs work; go by the screenshot.
 - `stop` closes everything on the screen, even unsaved work.
 

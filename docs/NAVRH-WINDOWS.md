@@ -161,7 +161,7 @@ Emoji jako dvojice kódů fungují. Že zabezpečenou plochu nejde otevřít, na
 
 **Krok 0 (hotovo 31. 12. 2026).** Vyšel na jednom počítači s Windows 11 Pro a účtem Microsoft. Ovládací prvek jde hostovat z Pythonu, Plánovač úloh spustí démona bez práv správce a vstup i snímek fungují, i když je okno mimo obrazovku nebo minimalizované. Zamčený počítač a účet bez hesla vyzkoušené nejsou.
 
-**Krok 3: `hands` na Windows (hotovo 31. 12. 2026).** Prošlo všech 16 testů, které tam jdou spustit (15 v prohlížeči nad Chromiem, 1 na spuštění). Co ukázala praxe:
+**Krok 3: `hands` na Windows (hotovo 31. 12. 2026).** Prošlo všech 25 testů, které tam jdou spustit (15 v prohlížeči nad Chromiem, 9 na dialogy a zamrzlou aplikaci, 1 na spuštění). Co ukázala praxe:
 
 - **Vzdálená plocha může zůstat vypnutá.** Stačí povolené podřízené relace.
 - **Heslo musí znát i samotný počítač.** Po změně hesla k účtu Microsoft si Windows pamatovaly to staré a správné heslo odmítaly pořád dokola. Pomohlo jednou se s novým heslem přihlásit, třeba přes `runas`.
@@ -172,6 +172,7 @@ Emoji jako dvojice kódů fungují. Že zabezpečenou plochu nejde otevřít, na
 - **Jeden prvek, který neodpovídá, znehodnotí celé okno.** V Poznámkovém bloku je to seznam karet. Takové okno se čte po úrovních a vadný prvek se přeskočí.
 - **Nové okno samo nedostane klávesnici.** V relaci platí trvalý zákaz přebírat aktivní okno, takže klávesy šly dál do předchozí aplikace. Windows ho pustí jen po vstupu, proto démon napřed stiskne klávesu 0xE8, kterou žádná klávesnice nemá.
 - **Dialogy se hledají třemi způsoby:** podle třídy okna `#32770`, podle okna, které patří jinému, a podle vlastností `IsDialog` a `WindowIsModal` v UI Automation. Moderní aplikace i `alert()` v prohlížeči totiž kreslí dialog uvnitř svého okna. Hledání stojí 10 až 35 ms, i na velké stránce. U dialogů se soubory se vypíšou jen tlačítka, ne jména souborů.
+- **Zamrzlá aplikace provede vstup až později**, najednou a bez kontroly. Démon se proto před každým vstupem zeptá Windows (`IsHungAppWindow`) a příkaz odmítne. Windows to poznají asi po 5 sekundách. V téhle relaci zamrzlo Malování, pokaždé při otevření editoru barev.
 - **Kurzor agenta není v okně vidět**, Vzdálená plocha kreslí jen ten uživatelův. Hostitel proto nad obraz kreslí vlastní šipku. Polohu mu démon předává přes malý soubor v paměti. Šipka uvnitř relace možná není: buď ji vidí i agent, nebo ji po vyloučení ze snímků nevidí ani uživatel.
 - **Snímek trvá asi 30 ms bez ohledu na velikost**, protože relace kreslí zhruba třicetkrát za sekundu.
 
