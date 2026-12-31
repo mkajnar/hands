@@ -170,6 +170,8 @@ Emoji jako dvojice kódů fungují. Že zabezpečenou plochu nejde otevřít, na
 - **Chybová hláška `CrossDeviceResume.exe`** je chyba Windows: funkce Pokračovat se spouští v každé relaci, ale podruhé běžet neumí. Démon hlášku zavře.
 - **Znaky poslané jako Unicode se můžou zkomolit.** Aplikace se jen dozví, že nějaký přišel, a vyzvedne si ho později. Když mezitím přijde další, dostane dvakrát ten. Poznámkový blok to dělal pokaždé. Znaky, které mají klávesu, se proto píšou klávesou, a mezi ostatními je pauza 30 ms. Týká se to i `hands-desktop`.
 - **Jeden prvek, který neodpovídá, znehodnotí celé okno.** V Poznámkovém bloku je to seznam karet. Takové okno se čte po úrovních a vadný prvek se přeskočí.
+- **Nové okno samo nedostane klávesnici.** V relaci platí trvalý zákaz přebírat aktivní okno, takže klávesy šly dál do předchozí aplikace. Windows ho pustí jen po vstupu, proto démon napřed stiskne klávesu 0xE8, kterou žádná klávesnice nemá.
+- **Dialogy se hledají třemi způsoby:** podle třídy okna `#32770`, podle okna, které patří jinému, a podle vlastností `IsDialog` a `WindowIsModal` v UI Automation. Moderní aplikace i `alert()` v prohlížeči totiž kreslí dialog uvnitř svého okna. Hledání stojí 10 až 35 ms, i na velké stránce. U dialogů se soubory se vypíšou jen tlačítka, ne jména souborů.
 - **Kurzor agenta není v okně vidět**, Vzdálená plocha kreslí jen ten uživatelův. Hostitel proto nad obraz kreslí vlastní šipku. Polohu mu démon předává přes malý soubor v paměti. Šipka uvnitř relace možná není: buď ji vidí i agent, nebo ji po vyloučení ze snímků nevidí ani uživatel.
 - **Snímek trvá asi 30 ms bez ohledu na velikost**, protože relace kreslí zhruba třicetkrát za sekundu.
 

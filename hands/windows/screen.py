@@ -1,13 +1,13 @@
 """The separate screen on Windows. The session itself is in session.py, the mouse, keyboard and picture come from desktop.py.
 
-hands/screen.py uses: load, start, stop, status, run, look, elements and connect. Commands return the text to print.
+hands/screen.py uses: load, start, stop, status, run, look, elements, dialog and connect. Commands return the text to print.
 """
 import ctypes as C, json, os, shutil, subprocess, sys, threading, time, traceback, winreg
 from pathlib import Path
 from hands import H, W, Error, png
 from hands.windows import session
-from hands.windows.api import I32, P, U32, WSTR, Com, PipeServer, privilege, start_ordinary, win
-from hands.windows.desktop import (KEYS, Desktop, Focus, Point, on_user_desktop, password_prompt, window_title)
+from hands.windows.api import I32, P, U32, WSTR, Com, PipeServer, privilege, process_file, start_ordinary, win
+from hands.windows.desktop import (KEYS, Desktop, Focus, Point, key, on_user_desktop, password_prompt, send_input, window_title)
 
 RT, IDLE = session.RT, 30 * 60
 PATIENCE = 100  # seconds of one start; agents often give a command two minutes
@@ -96,6 +96,10 @@ def run(command):
     return ask("run", [path, *command[1:]], os.getcwd())
 
 
+def dialog():
+    return ask("dialog")
+
+
 def look(file):
     return Path(ask("look", os.path.abspath(file or RT / "screenshot.png")))
 
@@ -118,6 +122,12 @@ class connect:
 
 
 # ---------- the daemon inside the session ----------
+def browser(window):
+    pid = U32()
+    win("user32", "GetWindowThreadProcessId", U32, P, P)(window, C.byref(pid))
+    return process_file(pid.value) in BROWSERS
+
+
 def variant_value(e, slot, prop):
     """Cached property as bool, int or text."""
     v = (C.c_uint64 * 3)()
@@ -139,8 +149,18 @@ class Screen(Desktop):
     def __init__(self):
         win("user32", "SetProcessDpiAwarenessContext", I32, P)(P(-4))
         self.last_input = self.last_packet = self.scrolled = 0
-        self.level = privilege(os.getpid())
+        self.level, self.announced = privilege(os.getpid()), None
         self.focus, self.known, self.stuck = Focus(), set(), set()
+        uia, self.is_dialog, self.is_browser_dialog = self.focus.uia, P(), P()
+
+        def equal(prop, kind, value):  # CreatePropertyCondition with a VARIANT
+            condition = P()
+            uia.call(23, (I32, prop), (P, (C.c_uint64 * 3)(kind, value)), (P, C.byref(condition)))
+            return condition
+        modal = equal(30174, 11, 0xFFFF), equal(30077, 11, 0xFFFF)  # IsDialog, WindowIsModal
+        uia.call(28, *((P, c) for c in modal), (P, C.byref(self.is_dialog)))  # CreateOrCondition
+        # In a browser only its own dialogs, such as alert(): a bar about cookies inside a page would come up all the time.
+        uia.call(25, (P, self.is_dialog), (P, equal(self.TYPE, 3, 50032)), (P, C.byref(self.is_browser_dialog)))  # CreateAndCondition
 
     # --- waiting for the picture ---
     def shot(self):
@@ -185,24 +205,84 @@ class Screen(Desktop):
         return out[::-1]
 
     def ready_for_keys(self):
-        """Text sent to the desktop or the taskbar would be lost: make sure that a window has the keyboard."""
+        """Text sent to the desktop or the taskbar would be lost: make sure that a window, or its dialog, has the keyboard."""
         for _ in range(10):
             windows = self.windows()
             if not windows:
                 raise Error("no window is open, the text would be lost")
-            if win("user32", "GetForegroundWindow", P)() in [w[0] for w in windows]:
+            active = win("user32", "GetForegroundWindow", P)()
+            wanted = self.top(windows)
+            if active == wanted or active in [w[0] for w in windows if w[5]]:  # an open menu
                 return
-            top = [w[0] for w in windows if not w[5]] or [windows[-1][0]]
-            win("user32", "SetForegroundWindow", I32, P)(top[-1])
+            self.activate(wanted)
             time.sleep(0.1)
         raise Error("the window does not accept focus, the text would be lost")
+
+    @staticmethod
+    def activate(window):
+        # Windows lets a program change the active window only right after input. No keyboard has this key.
+        send_input(key(0xE8), key(0xE8, True))
+        win("user32", "SetForegroundWindow", I32, P)(window)
+
+    @staticmethod
+    def top(windows):
+        """The window that takes the keyboard: the active one or the topmost one, or the dialog that blocks it."""
+        active = win("user32", "GetForegroundWindow", P)()
+        window = active if active in [w[0] for w in windows] else ([w[0] for w in windows if not w[5]] or [windows[-1][0]])[-1]
+        popup = win("user32", "GetLastActivePopup", P, P)(window)
+        return popup if not win("user32", "IsWindowEnabled", I32, P)(window) and popup in [w[0] for w in windows] else window
+
+    # --- dialogs ---
+    def dialog(self):
+        """What the dialog on top asks and its buttons, as text; empty when there is none."""
+        text, self.announced = self.read_dialog()
+        return text
+
+    def no_surprise(self):
+        """A dialog can appear just after the previous command. Enter meant for something else must not confirm it."""
+        text, which = self.read_dialog()
+        if which not in (None, self.announced):
+            self.announced = which
+            raise Error("a dialog has appeared meanwhile, nothing was typed. Repeat the command if it belongs there:\n" + text)
+
+    def read_dialog(self):
+        """(text, which dialog it is)"""
+        if not (windows := self.windows()):
+            return "", None
+        window, name, out = self.top(windows), C.create_unicode_buffer(256), []
+        win("user32", "GetClassNameW", I32, P, P, I32)(window, name, 256)
+        owner = win("user32", "GetWindow", P, P, U32)(window, 4)
+        with self.cache(7) as whole:
+            p = P()
+            if name.value == "#32770" or owner and win("user32", "IsWindowVisible", I32, P)(owner):
+                self.focus.uia.call(10, (P, window), (P, whole.p), (P, C.byref(p)))  # ElementFromHandleBuildCache
+            else:  # browsers and modern applications draw dialogs inside their window
+                e = P()
+                if self.focus.uia.call(6, (P, window), (P, C.byref(e))) >= 0 and e.value:
+                    with Com(e.value) as e:
+                        e.call(7, (I32, 4), (P, self.is_browser_dialog if browser(window) else self.is_dialog), (P, whole.p), (P, C.byref(p)))  # FindFirstBuildCache
+            if not p.value:
+                return "", None
+            with Com(p.value) as e:
+                self.walk(e, window, None, 0, out)
+        title, *_ = out[0]
+        # Dialogs for files list the user's files, so tell only the buttons.
+        files = any(role in ("list", "tree") for _, _, role, *_ in out)
+        text = [] if files else [e[0] for e in out if e[2] == "label" and e[0] != title and (out[e[9]][2] != "button")]
+        buttons = [e[0] for e in out if e[2] == "button" and e[0] and e[5] and out[e[9]][2] != "title bar" and (e[9] == 0 or not files)]
+        fields = [] if files else [e[0] for e in out if e[2] == "entry" and e[0] and e[0] not in text]
+        title = title or window_title(window)
+        return (f"dialog {title!r}" + (": " + " ".join(dict.fromkeys(text))[:400] if text else "")
+                + (f"\n  fields: {', '.join(dict.fromkeys(fields))}" if fields else "")
+                + (f"\n  buttons: {', '.join(dict.fromkeys(buttons))}" if buttons else "")), (window, title, *buttons)
 
     # --- commands ---
     def status(self):
         n = U32()
         win("kernel32", "ProcessIdToSessionId", I32, U32, P)(os.getpid(), C.byref(n))
         lines = [f"separate screen {W}x{H}, session {n.value}"]
-        return "\n".join(lines + [f"window {window_title(w[0])!r}" for w in self.windows() if window_title(w[0])])
+        lines += [f"window {window_title(w[0])!r}" for w in self.windows() if window_title(w[0])]
+        return "\n".join(filter(None, [*lines, self.dialog()]))
 
     def run(self, command, folder):
         before = {w[0] for w in self.windows()}
@@ -210,7 +290,9 @@ class Screen(Desktop):
             p = subprocess.Popen(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         end = time.monotonic() + 8
         while time.monotonic() < end:
-            if any(w[0] not in before for w in self.windows()):
+            if new := [w for w in self.windows() if w[0] not in before]:
+                if win("user32", "GetForegroundWindow", P)() in before | {None, win("user32", "GetShellWindow", P)()}:
+                    self.activate(new[-1][0])  # otherwise the keys would still go to the previous application
                 # The first pause in drawing is not the end: a browser throws away what it gets before its first page.
                 self.settle(quiet=0.4, first=0.4, longest=1.5)
                 return f"launched, pid {p.pid}"
@@ -222,6 +304,7 @@ class Screen(Desktop):
 
     def look(self, file):
         Path(file).write_bytes(png(W, H, self.capture(0, 0, W, H)))
+        self.announced = self.read_dialog()[1]  # it is in the picture
         return file
 
     def click(self, x, y, button=1, n=1):
@@ -249,12 +332,14 @@ class Screen(Desktop):
 
     def type(self, text):
         self.ready_for_keys()
+        self.no_surprise()
         before = self.shot()
         super().type(text)
         self.settle(quiet=0.1, first=1, longest=2, before=before)
 
     def keys(self, shortcuts):
         self.ready_for_keys()
+        self.no_surprise()
         before = self.shot()
         super().keys(shortcuts)
         self.settle(before=before)
@@ -262,6 +347,14 @@ class Screen(Desktop):
             self.scrolled = time.monotonic()
 
     # --- elements ---
+    def cache(self, scope):
+        """A request that brings everything walk() needs in one answer."""
+        cache = Com(self.focus.uia.get(20, P))  # CreateCacheRequest
+        for prop in (30001, self.NAME, self.TYPE, self.ENABLED, self.PASSWORD, self.OFFSCREEN, self.VALUE, *self.ACTIONS):
+            cache.call(3, (I32, prop))
+        cache.call(7, (I32, scope))
+        return cache
+
     def elements(self):
         """Visible elements of all windows as lists; the parent is an index. Each window is asked once for everything."""
         time.sleep(min(max(self.scrolled + 0.6 - time.monotonic(), 0), 0.6))  # browsers report new positions late
@@ -278,11 +371,7 @@ class Screen(Desktop):
 
     def read_elements(self):
         uia, out = self.focus.uia, []
-        with Com(uia.get(20, P)) as whole, Com(uia.get(20, P)) as level:  # CreateCacheRequest
-            for cache, scope in ((whole, 7), (level, 3)):  # the whole subtree; the element and its children
-                for prop in (30001, self.NAME, self.TYPE, self.ENABLED, self.PASSWORD, self.OFFSCREEN, self.VALUE, *self.ACTIONS):
-                    cache.call(3, (I32, prop))
-                cache.call(7, (I32, scope))
+        with self.cache(7) as whole, self.cache(3) as level:  # the whole subtree; the element and its children
             for window, *_ in reversed(self.windows()):
                 # One element that does not answer spoils the whole subtree, for example the list of tabs in Notepad. Such a
                 # window is read level by level, without what is inside that element.
@@ -333,8 +422,8 @@ class Screen(Desktop):
                         self.walk(child, window, me, depth + 1, out, level)
 
 
-COMMANDS = {"status", "run", "look", "click", "hover", "wheel", "drag", "type", "keys", "settle", "windows", "elements"}
-WATCHING = {"status", "run", "look", "settle", "windows", "elements"}
+COMMANDS = {"status", "run", "look", "click", "hover", "wheel", "drag", "type", "keys", "settle", "windows", "elements", "dialog"}
+WATCHING = {"status", "run", "look", "settle", "windows", "elements", "dialog"}
 
 
 def handle(screen, read):

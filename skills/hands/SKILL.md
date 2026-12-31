@@ -29,6 +29,10 @@ V `PATH` být nemusí, volej ho celou cestou. Níže je zkráceno na `hands` a `
 - Obrazovka je jen jedna, 2560 × 1440. `HANDS_SESSION` nefunguje. Uživatel ji vidí v okně Hands a tvoji myš na ní ukazuje šipka.
 - Prohlížeč spouštěj s vlastním profilem: `hands run chrome --user-data-dir=SLOŽKA --no-first-run ADRESA`. Bez něj ho `run` odmítne.
 - Aplikace můžou otevřít uživatelovy rozdělané věci, Poznámkový blok třeba jeho karty. Než začneš psát, ověř podle `status` a snímku, že je aktivní tvůj soubor.
+- Každý příkaz vypíše dialog, který čeká na odpověď: `dialog 'název': text`, pole a tlačítka. Odpověz podle jména (`click Ne`) nebo klávesou. Co jen zavírá okno, vyřeš sám. Na co se vztahují Pravidla (mazání, odeslání, instalace), na to se zeptej. Hesla, Zabezpečení Windows a dotaz na práva správce patří uživateli.
+- Chyba „a dialog has appeared meanwhile, nothing was typed“: vyskočil dialog, o kterém jsi nevěděl. Přečti si ho. Příkaz zopakuj, jen když do něj text nebo klávesa opravdu patří.
+- Dialog se může ukázat až chvíli po kliknutí. V řetězu na něj počkej přes `wait TEXT`.
+- Uvnitř vzdálené plochy (RDP) `find` ani hlášení dialogů nefungují, řiď se snímkem.
 - `stop` zavře všechno, co na obrazovce běží, i neuložené.
 
 `hands-desktop` na Windows:

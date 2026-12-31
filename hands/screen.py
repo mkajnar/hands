@@ -26,6 +26,15 @@ system = this_system("screen")
 
 
 # ---------- eyes ----------
+def acts(command):
+    """Say what a dialog asks, where the system can tell: otherwise the agent would go on without noticing it."""
+    def with_dialog(a):
+        done = command(a) or "done"
+        dialog = system.dialog() if hasattr(system, "dialog") else ""
+        return f"{done}\n{dialog}" if dialog else done
+    return with_dialog
+
+
 CLICKABLE = {"button", "push button", "toggle button", "menu item", "check menu item", "radio menu item", "check box",
              "radio button", "link", "list item", "page tab", "switch", "combo box", "entry", "text"}
 
@@ -63,6 +72,7 @@ def search(text, unnamed=False):
             and (unnamed or p["name"] or p["text"])]
 
 
+@acts
 def c_find(a):
     found = search(a.text, a.all)
     if not found:
@@ -70,6 +80,7 @@ def c_find(a):
     return "\n".join(map(describe, found))
 
 
+@acts
 def c_wait(a):
     if not a.text:
         still = system.connect(system.load()).settle(0.5, 0.5, a.timeout or 3)
@@ -132,6 +143,7 @@ def place(s, text):
 
 
 # ---------- hands ----------
+@acts
 def c_click(a):
     s = system.load()
     if len(a.target) == 2 and all(c.isdigit() for c in a.target):
@@ -153,6 +165,7 @@ def c_click(a):
     return "clicked: " + what
 
 
+@acts
 def c_scroll(a):
     s = system.load()
     if not 1 <= a.count <= 200:
@@ -169,6 +182,7 @@ def c_scroll(a):
     return f"scrolled {a.direction} by {a.count} at {point[0]},{point[1]}"
 
 
+@acts
 def c_hover(a):
     s = system.load()
     x, y = place(s, a.place)
@@ -176,6 +190,7 @@ def c_hover(a):
     return f"pointer at {x},{y}"
 
 
+@acts
 def c_drag(a):
     s = system.load()
     src, dst = place(s, a.source), place(s, a.target)
@@ -183,12 +198,14 @@ def c_drag(a):
     return "dragged %d,%d -> %d,%d" % (src + dst)
 
 
+@acts
 def c_type(a):
     text = typed(a)
     system.connect(system.load()).type(text + ("\n" if a.enter else ""))
     return f"characters typed: {len(text)}"
 
 
+@acts
 def c_key(a):
     system.connect(system.load()).keys(a.keys)
     return "pressed: " + " ".join(a.keys)
@@ -199,7 +216,7 @@ def main():
     sp = ap.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
     for n, f in [("start", system.start), ("stop", system.stop), ("status", system.status)]:
         sp.add_parser(n).set_defaults(f=lambda a, f=f: f())
-    p = sp.add_parser("run"); p.add_argument("command"); p.add_argument("args", nargs=argparse.REMAINDER); p.set_defaults(f=lambda a: system.run([a.command, *a.args]))
+    p = sp.add_parser("run"); p.add_argument("command"); p.add_argument("args", nargs=argparse.REMAINDER); p.set_defaults(f=acts(lambda a: system.run([a.command, *a.args])))
     p = sp.add_parser("look"); p.add_argument("file", nargs="?"); p.set_defaults(f=c_look)
     p = sp.add_parser("find"); p.add_argument("text", nargs="?"); p.add_argument("--all", action="store_true"); p.set_defaults(f=c_find)
     p = sp.add_parser("wait"); p.add_argument("text", nargs="?"); p.add_argument("--gone", action="store_true")

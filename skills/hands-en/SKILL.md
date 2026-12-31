@@ -29,6 +29,10 @@ It may not be in `PATH`, so call it by its full path. Below it is shortened to `
 - There is only one screen, 2560 × 1440. `HANDS_SESSION` does not work. The user sees it in the window Hands, where an arrow shows your mouse.
 - Launch a browser with a profile of its own: `hands run chrome --user-data-dir=FOLDER --no-first-run ADDRESS`. Without it `run` refuses.
 - Applications may open the user's unfinished work, Notepad for example their tabs. Before you type, check with `status` and a screenshot that your own file is active.
+- Every command prints a dialog that waits for an answer: `dialog 'title': text`, fields and buttons. Answer by name (`click No`) or with a key. Deal with a dialog that only needs closing yourself. Ask about anything the Rules cover (deleting, sending, installing). Passwords, Windows Security and administrator prompts belong to the user.
+- The error "a dialog has appeared meanwhile, nothing was typed": a dialog came up that you did not know about. Read it. Repeat the command only if the text or key really belongs there.
+- A dialog can appear a moment after the click. In a chain, wait for it with `wait TEXT`.
+- Inside a remote desktop (RDP) neither `find` nor the reports of dialogs work; go by the screenshot.
 - `stop` closes everything on the screen, even unsaved work.
 
 `hands-desktop` on Windows:

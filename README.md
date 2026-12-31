@@ -81,6 +81,7 @@ The screen is a second sign-in of your account on the same computer, with its ow
 - **Windows may ask for a password at the start.** Enter the password of the account, not the PIN, and only do it yourself. Hands does not see it. Later starts did not have to ask.
 - **It has 2560 × 1440 pixels** at a scale of 100 %. On a smaller monitor the window shrinks, the screen inside does not.
 - **Programs that start on sign-in do not run there a second time**, so Google Drive or Teams does not pop up. Your own sign-in is not affected.
+- **It reports dialogs by itself.** When one waits for an answer, every command prints its text and buttons. `type` and `key` send nothing into a dialog that appeared without the agent knowing. Passwords and administrator prompts stay with you, and inside a remote desktop Hands sees only the picture.
 - **There is only one.** `HANDS_SESSION` does not work on Windows.
 - **A browser needs a profile of its own**, otherwise the page would open on your desktop: `hands run chrome --user-data-dir=C:\hands-chrome --no-first-run`.
 - **Some applications open your unfinished work.** Notepad, for example, restores your tabs, even unsaved ones.

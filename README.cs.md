@@ -81,6 +81,7 @@ Obrazovka je druhé přihlášení tvého účtu na tomtéž počítači, s vlas
 - **Při startu se Windows můžou zeptat na heslo.** Zadej heslo účtu, ne PIN, a zadávej ho jen ty. Hands ho nevidí. Při dalších startech se už ptát nemusely.
 - **Má 2560 × 1440 bodů** při měřítku 100 %. Na menším monitoru se okno zmenší, obrazovka uvnitř ne.
 - **Programy po spuštění se v ní podruhé nespustí**, takže tam nevyskakuje Disk Google ani Teams. Tvého vlastního přihlášení se to netýká.
+- **Dialogy hlásí samo.** Když nějaký čeká na odpověď, každý příkaz vypíše jeho text a tlačítka. Do dialogu, který vyskočil bez agentova vědomí, `type` ani `key` nic nepošlou. Hesla a dotazy na práva správce zůstávají na tobě a uvnitř vzdálené plochy Hands vidí jen obraz.
 - **Je jen jedna.** `HANDS_SESSION` na Windows nefunguje.
 - **Prohlížeč potřebuje vlastní profil**, jinak by se stránka otevřela na tvé ploše: `hands run chrome --user-data-dir=C:\hands-chrome --no-first-run`.
 - **Některé aplikace otevřou tvoje rozdělané věci.** Třeba Poznámkový blok obnoví tvoje karty, i neuložené.
